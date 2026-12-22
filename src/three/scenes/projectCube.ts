@@ -22,14 +22,18 @@ import {
   uploadAndRelease,
   yieldToMain,
 } from '../textures/canvas'
+import { drawArchiveFace, drawPaperGrain, drawProjectFace, drawRoughness, type CubeFace } from '../textures/faces'
 import {
-  drawArchiveFace,
-  drawPaperGrain,
-  drawProjectFace,
-  drawRoughness,
-  type CubeFace,
-  type Tape,
-} from '../textures/faces'
+  BASIS,
+  CAMERA_Z,
+  EDGE_FRACTION,
+  EDGE_FRACTION_PORTRAIT,
+  FOV,
+  KEY_LIGHT,
+  PRESENT,
+  TAPE,
+  VISIT,
+} from '../../lib/box'
 import type { Capabilities } from '../capabilities'
 import type { SceneContext, SceneHandle } from '../types'
 
@@ -61,42 +65,24 @@ export type CubeHandle = SceneHandle & {
   setPaused: (paused: boolean) => void
 }
 
-// BoxGeometry material groups: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z.
-// Visiting order turns the box like a book (front → right → back → left),
-// then shows the bottom and finally the taped top, where the shipping label is.
-const VISIT = [4, 0, 5, 1, 3, 2]
+// Shared with the CSS stand-in (src/components/BoxPoster.tsx) through src/lib/box.ts
+const AXES = Object.fromEntries(
+  Object.entries(BASIS).map(([index, axes]) => [index, axes.map((axis) => new Vector3(...axis))])
+) as Record<number, [Vector3, Vector3, Vector3]>
 
-// Each face's texture axes, from RoundedBoxGeometry's UV layout: [u → right, v → up, normal]
-const BASIS: Record<number, [Vector3, Vector3, Vector3]> = {
-  0: [new Vector3(0, 0, -1), new Vector3(0, 1, 0), new Vector3(1, 0, 0)],
-  1: [new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)],
-  2: [new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 1, 0)],
-  3: [new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(0, -1, 0)],
-  4: [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)],
-  5: [new Vector3(-1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, -1)],
-}
-
-// Packing tape runs over the top and folds down onto the front and back
-const TAPE: Record<number, Tape> = { 0: 'none', 1: 'none', 2: 'full', 3: 'none', 4: 'tab', 5: 'tab' }
-
-/** Three-quarter product-shot angle, so the taped top and a side always show. */
-const PRESENT = new Quaternion().setFromEuler(new Euler(0.34, -0.5, 0, 'XYZ'))
-const PRESENT_INVERSE = PRESENT.clone().invert()
+const PRESENTED = new Quaternion().setFromEuler(new Euler(...PRESENT, 'XYZ'))
+const PRESENTED_INVERSE = PRESENTED.clone().invert()
 
 const EDGE = 2
-// Cube edge as a share of the stage's shorter side; portrait (phone) stages are
-// width-bound, so the box can take a little more of it
-const EDGE_FRACTION = 0.46
-const EDGE_FRACTION_PORTRAIT = 0.54
 const DRAG_SPEED = Math.PI * 1.15 // radians per stage-size of drag
 const CLICK_SLOP = 6 // px
 const AUTOPLAY_MS = 5200
 
 /** Orientation that shows a face upright, square to the camera, then presented. */
 function faceQuaternion(materialIndex: number) {
-  const [right, up, normal] = BASIS[materialIndex]
+  const [right, up, normal] = AXES[materialIndex]
   const toFace = new Matrix4().makeBasis(right, up, normal).transpose()
-  return new Quaternion().setFromRotationMatrix(toFace).premultiply(PRESENT)
+  return new Quaternion().setFromRotationMatrix(toFace).premultiply(PRESENTED)
 }
 
 const damp = (current: number, target: number, lambda: number, dt: number) =>
@@ -149,7 +135,7 @@ export async function mount(host: HTMLElement, context: SceneContext, options: C
   if (options.faces.length !== VISIT.length) {
     throw new Error(`The box needs ${VISIT.length} faces, got ${options.faces.length}`)
   }
-  const stage = new Stage(host, context.caps, { fov: 26, cameraZ: 10, onContextLost: context.onContextLost })
+  const stage = new Stage(host, context.caps, { fov: FOV, cameraZ: CAMERA_Z, onContextLost: context.onContextLost })
   try {
     return await build(stage, context.caps, options)
   } catch (error) {
@@ -167,7 +153,7 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
   scene.environmentIntensity = 0.78
 
   const key = new DirectionalLight('#ffffff', 2.1)
-  key.position.set(-4, 6, 7)
+  key.position.set(...KEY_LIGHT)
   const fill = new DirectionalLight('#fff1e2', 0.55)
   fill.position.set(5, -2, 4)
   scene.add(key, fill)
@@ -238,11 +224,11 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
 
   /** After a free spin, settle on whichever face ended up nearest the viewer. */
   function settleOnNearest() {
-    local.copy(PRESENT_INVERSE).multiply(cube.quaternion)
+    local.copy(PRESENTED_INVERSE).multiply(cube.quaternion)
     let best = active
     let bestDot = -Infinity
     VISIT.forEach((materialIndex, index) => {
-      const facing = normal.copy(BASIS[materialIndex][2]).applyQuaternion(local).z
+      const facing = normal.copy(AXES[materialIndex][2]).applyQuaternion(local).z
       if (facing > bestDot) {
         bestDot = facing
         best = index

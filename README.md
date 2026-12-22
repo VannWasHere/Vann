@@ -30,6 +30,7 @@ Built performance-first:
 | `npm run images` | Optimises screenshots in `assets/projects/` (see below) |
 | `npm run sprite` | Rebuilds the icon sprite from `src/data/icons.json` |
 | `npm run icons` | Regenerates the favicons from `src/data/monogram.json` |
+| `npm run og` | Redraws the image that shared links show (`public/og.png`) |
 | `npm run lint` | ESLint |
 
 ## Editing content
@@ -39,21 +40,26 @@ All copy lives in `src/data/`:
 - `content.json` — every heading, label and paragraph, plus page titles and
   descriptions (`meta`). Set `meta.siteUrl` once the domain is final to emit
   canonical and Open Graph URLs.
-- `projects.json` — the projects. The first five with `"featured": true` go on
-  the faces of the 3D box (topped up from the rest); the sixth face is the
-  archive label. Every project is listed on `/projects/`.
+- `projects.json` — every project, in the order the pages show them. `group`
+  picks the section on `/projects/` (`current`, `client`, `games` or `side`),
+  `status` is one of the keys under `work.status` in `content.json`, and
+  `"box": true` puts a project on a face of the 3D box (five at most; the sixth
+  face is the archive label).
 - `experience.json`, `skills.json` — the tracking history and the toolbox.
 - `icons.json` — which icon each tech name or skill uses (react-icons names).
 
-### Adding a project screenshot
+### Adding a project
 
-1. Save it as `assets/projects/<slug>.png` (or `.jpg`/`.webp`), where `<slug>`
-   matches the project's `slug` in `projects.json`.
-2. Run `npm run images`. This writes AVIF + WebP files to `public/img/projects/`
+1. Add an entry to `projects.json` with a `slug` of its own.
+2. If there's a picture, save it as `assets/projects/<slug>.png` (or
+   `.jpg`/`.webp`), 1600×1000 or 1600×900, and describe it in the entry's `alt`.
+3. Run `npm run images`. This writes AVIF + WebP files to `public/img/projects/`
    and updates `src/data/images.json`; commit both.
 
-Projects without a screenshot get a typographic placeholder — `hr-kpi` currently
-has none.
+The build stops with a message if a slug is used twice, a group or status doesn't
+exist, or a picture has no `alt`. Client work without a picture is shown as a
+sealed box, so leave the picture out when a client's screens aren't public. A side
+project without one gets a small box with its initials.
 
 ## 3D notes
 

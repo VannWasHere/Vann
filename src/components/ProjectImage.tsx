@@ -1,4 +1,4 @@
-import { initials, largestSrc, projectImage, srcSet, type Project } from '../lib/projects'
+import { initials, largestSrc, srcSet, type Project } from '../lib/projects'
 import { cn } from '../utils'
 
 type ProjectImageProps = {
@@ -6,7 +6,14 @@ type ProjectImageProps = {
   /** The `sizes` attribute — how wide the image renders at each breakpoint */
   sizes: string
   className?: string
+  /** For the <picture> around the image, e.g. its place in a grid */
+  frameClassName?: string
   eager?: boolean
+  /**
+   * On a face of the CSS box: the placeholder is sized in the face's container
+   * units and stretched like drawFallbackShot, so it matches the 3D texture
+   */
+  onBox?: boolean
 }
 
 /**
@@ -14,8 +21,8 @@ type ProjectImageProps = {
  * blurred placeholder. Falls back to a typographic panel when a project has no
  * screenshot yet — see `npm run images`.
  */
-export default function ProjectImage({ project, sizes, className, eager = false }: ProjectImageProps) {
-  const image = projectImage(project.slug)
+export default function ProjectImage({ project, sizes, className, frameClassName, eager = false, onBox = false }: ProjectImageProps) {
+  const { image } = project
 
   if (!image) {
     // Blueprint wireframe of an app screen — same layout as the box's canvas texture
@@ -27,10 +34,15 @@ export default function ProjectImage({ project, sizes, className, eager = false 
         style={{
           backgroundImage:
             'linear-gradient(to right, rgb(239 236 228 / 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgb(239 236 228 / 0.06) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
+          backgroundSize: onBox ? '2.4cqw 2.4cqw' : '24px 24px',
         }}
       >
-        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden className="absolute inset-0 h-full w-full">
+        <svg
+          viewBox="0 0 320 180"
+          preserveAspectRatio={onBox ? 'none' : 'xMidYMid slice'}
+          aria-hidden
+          className="absolute inset-0 h-full w-full"
+        >
           <g fill="none" stroke="rgb(239 236 228 / 0.42)" strokeWidth="1.2" vectorEffect="non-scaling-stroke">
             <rect x="14" y="12" width="292" height="18" />
             <rect x="14" y="38" width="58" height="130" />
@@ -53,22 +65,31 @@ export default function ProjectImage({ project, sizes, className, eager = false 
             ))}
           </g>
         </svg>
-        <span aria-hidden className="type-label absolute top-3 left-4 text-paper-100/60">
-          {initials(project.title)} · Preview soon
+        <span
+          aria-hidden
+          className={cn(
+            'absolute font-mono whitespace-pre uppercase',
+            onBox
+              ? 'top-[0.61cqw] left-[1.7cqw] text-[1.7cqw] font-semibold tracking-[0.206em] text-paper-100/55'
+              : 'top-3 left-4 text-[0.6875rem] tracking-[0.14em] text-paper-100/60'
+          )}
+        >
+          {initials(project.title)}
+          {onBox ? '  ' : ' '}preview soon
         </span>
       </div>
     )
   }
 
   return (
-    <picture>
+    <picture className={frameClassName}>
       <source type="image/avif" srcSet={srcSet(image.avif)} sizes={sizes} />
       <source type="image/webp" srcSet={srcSet(image.webp)} sizes={sizes} />
       <img
         src={largestSrc(image.webp)}
         width={image.width}
         height={image.height}
-        alt={`${project.title} — screenshot`}
+        alt={project.alt}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         className={className}

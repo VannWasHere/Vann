@@ -5,7 +5,7 @@ type BarcodeProps = {
   className?: string
 }
 
-/** A real, scannable Code 128 barcode, scaled to whatever box it is given. */
+/** A real, scannable Code 128 barcode, scaled to whatever box it is given. The code is always printed as text nearby. */
 export default function Barcode({ value, className }: BarcodeProps) {
   const { bars, modules } = barcodeBars(value)
   const path = bars.map((bar) => `M${bar.x} 0h${bar.width}v1h-${bar.width}z`).join('')
@@ -15,8 +15,7 @@ export default function Barcode({ value, className }: BarcodeProps) {
       viewBox={`0 0 ${modules} 1`}
       preserveAspectRatio="none"
       shapeRendering="crispEdges"
-      role="img"
-      aria-label={`Barcode: ${value}`}
+      aria-hidden="true"
       className={className}
     >
       <path d={path} fill="currentColor" />

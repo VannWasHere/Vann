@@ -6,20 +6,20 @@ export const MUTED = '#5c5a53'
 export const FAINT = '#a29f96'
 export const RED = '#ef4444'
 export const RED_DEEP = '#c42b2b'
-export const BOX = '#f2efe7'
+export const TAPE_RED = '#dc2626'
+/** Kraft board: the box itself */
+export const BOX = '#c29a6b'
 export const LABEL = '#fbfaf6'
 export const GRAPHITE = '#171715'
 
 export const display = (px: number) => `640 condensed ${px}px "Instrument Sans Variable", "Arial Narrow", sans-serif`
 export const mono = (px: number, weight = 500) => `${weight} ${px}px "JetBrains Mono Variable", ui-monospace, monospace`
-export const serif = (px: number) => `italic 400 ${px}px "Instrument Serif", Georgia, serif`
 
 /** Resolves once the web fonts used on the canvases are available. */
 export function loadCanvasFonts() {
   return Promise.all([
     document.fonts.load(display(64), 'VANN'),
     document.fonts.load(mono(24), 'PKG 01'),
-    document.fonts.load(serif(40), 'Vann'),
   ]).catch(() => undefined)
 }
 
@@ -64,18 +64,24 @@ export function setTracking(ctx: CanvasRenderingContext2D, value: string) {
 
 /**
  * Greedy word wrap that shrinks the font until the text fits in `maxLines`.
- * Returns the lines and the size it settled on.
+ * Returns the lines and the size it settled on, and leaves the context set to
+ * that size. `tracking` is letter spacing in em; without it the context's
+ * current spacing is used.
  */
 export function fitLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   font: (px: number) => string,
   maxWidth: number,
-  { start, min, maxLines }: { start: number; min: number; maxLines: number }
+  { start, min, maxLines, tracking }: { start: number; min: number; maxLines: number; tracking?: number }
 ) {
+  const setSize = (size: number) => {
+    ctx.font = font(size)
+    if (tracking !== undefined) setTracking(ctx, `${tracking * size}px`)
+  }
   const words = text.split(/\s+/).filter(Boolean)
   for (let size = start; size >= min; size -= 2) {
-    ctx.font = font(size)
+    setSize(size)
     const lines: string[] = []
     let line = ''
     for (const word of words) {
@@ -90,7 +96,7 @@ export function fitLines(
     const fits = lines.every((l) => ctx.measureText(l).width <= maxWidth)
     if (lines.length <= maxLines && fits) return { lines, size }
   }
-  ctx.font = font(min)
+  setSize(min)
   return { lines: [ellipsize(ctx, text, maxWidth)], size: min }
 }
 

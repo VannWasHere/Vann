@@ -8,6 +8,8 @@ export type Tier = 'off' | 'low' | 'high'
 
 export type Capabilities = {
   tier: Tier
+  /** WebGL runs on the CPU (hardware acceleration is off): keep the pixel count low */
+  software: boolean
   reducedMotion: boolean
   coarsePointer: boolean
   maxDpr: number
@@ -23,12 +25,9 @@ type DeviceHints = Navigator & {
 
 let cached: Capabilities | null = null
 
-/** True when a hardware-accelerated WebGL2 context is available. */
-function supportsWebGL2() {
+function canCreateWebGL2(failIfMajorPerformanceCaveat: boolean) {
   try {
-    const gl = document
-      .createElement('canvas')
-      .getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat })
     if (!gl) return false
     // Free the probe context right away; browsers cap how many can be alive
     gl.getExtension('WEBGL_lose_context')?.loseContext()
@@ -36,6 +35,16 @@ function supportsWebGL2() {
   } catch {
     return false
   }
+}
+
+/**
+ * 'hardware' for a GPU-backed WebGL2 context. 'software' when the browser only
+ * offers a CPU fallback — Brave or Chrome with hardware acceleration switched
+ * off. The box and the monogram are light enough to render there too.
+ */
+function probeWebGL2(): 'hardware' | 'software' | null {
+  if (canCreateWebGL2(true)) return 'hardware'
+  return canCreateWebGL2(false) ? 'software' : null
 }
 
 export function detectCapabilities(): Capabilities {
@@ -49,20 +58,25 @@ export function detectCapabilities(): Capabilities {
   const reducedMotion =
     params.get('motion') === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  const webgl = params.has('no3d') ? null : probeWebGL2()
+  const software = webgl === 'software'
+
   let tier: Tier
-  if (params.has('no3d')) tier = 'off'
+  if (!webgl) tier = 'off'
   else if (params.has('force3d')) tier = 'high'
-  else if (device.connection?.saveData || memory < 2 || !supportsWebGL2()) tier = 'off'
-  else if (coarsePointer || cores <= 4 || memory <= 4) tier = 'low'
+  else if (device.connection?.saveData || memory < 2) tier = 'off'
+  else if (software || coarsePointer || cores <= 4 || memory <= 4) tier = 'low'
   else tier = 'high'
 
   cached = {
     tier,
+    software,
     reducedMotion,
     coarsePointer,
-    maxDpr: tier === 'high' ? 2 : 1.5,
-    textureSize: tier === 'high' ? 1024 : 640,
-    anisotropy: tier === 'high' ? 8 : 4,
+    // Every pixel costs CPU time on a software context
+    maxDpr: software ? 1 : tier === 'high' ? 2 : 1.5,
+    textureSize: tier === 'high' && !software ? 1024 : 640,
+    anisotropy: software ? 1 : tier === 'high' ? 8 : 4,
     debug: params.has('debug3d'),
   }
   return cached

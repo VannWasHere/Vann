@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import content from '../data/content.json'
-import { useLocalTime } from '../lib/time'
 import { MonogramMark } from './Glyphs'
 import { cn } from '../utils'
 
-const { nav, hero } = content
+const { nav, hero, contact } = content
 
 // Section ids, plus the hero so nothing is highlighted while it's on screen
 const TRACKED = ['top', ...nav.items.map((item) => item.href.slice(1))]
@@ -29,13 +28,9 @@ function useActiveSection(enabled: boolean) {
   return active
 }
 
+/** Availability marker: a small red square, the mark's box at dot size. */
 export function StatusDot({ className }: { className?: string }) {
-  return (
-    <span className={cn('relative flex h-1.5 w-1.5', className)} aria-hidden>
-      <span className="status-ping absolute inset-0 rounded-full bg-signal" />
-      <span className="relative h-1.5 w-1.5 rounded-full bg-signal" />
-    </span>
-  )
+  return <span aria-hidden className={cn('inline-block size-[7px] shrink-0 bg-signal', className)} />
 }
 
 const closeMenu = () => document.getElementById('site-menu')?.hidePopover()
@@ -45,7 +40,6 @@ const closeMenu = () => document.getElementById('site-menu')?.hidePopover()
  * "current section" marker; elsewhere they point back to the home page.
  */
 export default function Nav({ home = true }: { home?: boolean }) {
-  const time = useLocalTime(hero.timezone)
   const active = useActiveSection(home)
   const base = home ? '' : '/'
 
@@ -53,17 +47,20 @@ export default function Nav({ home = true }: { home?: boolean }) {
     <>
       <a
         href="#main"
-        className="type-label sr-only z-[60] bg-signal px-4 py-3 text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-[60] bg-signal px-4 py-3 font-medium text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         {nav.skip}
       </a>
 
       <header className="sticky top-0 z-50 border-b border-paper-100/10 bg-graphite-950">
         <div className="container-page flex h-14 items-center justify-between gap-6">
-          <a href={home ? '#top' : '/'} className="group flex items-center gap-2.5" aria-label={`${hero.alias} — home`}>
-            <MonogramMark className="h-6 w-6 transition-transform duration-500 ease-out-expo group-hover:-rotate-12" />
-            <span className="type-display text-[1.45rem] leading-none">{hero.alias}</span>
-            <span className="type-label hidden text-graphite-400 lg:inline">/ {hero.name}</span>
+          <a
+            href={home ? '#top' : '/'}
+            className="group flex items-center gap-2.5"
+            aria-label={home ? nav.home : nav.homePage}
+          >
+            <MonogramMark className="h-7 w-7" />
+            <span className="type-display text-[1.5rem] leading-none">{hero.alias}</span>
           </a>
 
           <nav aria-label="Primary" className="hidden md:block">
@@ -76,14 +73,12 @@ export default function Nav({ home = true }: { home?: boolean }) {
                       href={`${base}${item.href}`}
                       aria-current={current ? 'location' : undefined}
                       className={cn(
-                        'type-label flex items-baseline gap-1.5 px-3 py-2 transition-colors hover:text-paper-100',
+                        'relative block px-3 py-2 text-[0.9375rem] font-medium transition-colors hover:text-paper-100',
                         current ? 'text-paper-100' : 'text-graphite-400'
                       )}
                     >
-                      <span className={cn('tabular-nums', current ? 'text-signal' : 'text-graphite-500')}>
-                        {item.index}
-                      </span>
                       {item.label}
+                      {current && <span aria-hidden className="absolute inset-x-3 -bottom-[9px] h-0.5 bg-signal" />}
                     </a>
                   </li>
                 )
@@ -92,17 +87,14 @@ export default function Nav({ home = true }: { home?: boolean }) {
           </nav>
 
           <div className="flex items-center gap-5">
-            <span className="type-label hidden tabular-nums text-graphite-400 sm:inline">
-              JKT <span className="text-paper-100">{time ?? '--:--'}</span>
-            </span>
-            <span className="type-label hidden items-center gap-2 text-paper-100 lg:flex">
+            <span className="hidden items-center gap-2.5 text-[0.9375rem] font-medium text-paper-100 lg:flex">
               <StatusDot />
               {hero.status}
             </span>
             <button
               type="button"
               popoverTarget="site-menu"
-              className="type-label border border-paper-100/20 px-3 py-2 text-paper-100 transition-colors hover:border-paper-100/50 md:hidden"
+              className="border border-paper-100/25 px-3.5 py-2 text-[0.9375rem] font-medium text-paper-100 transition-colors hover:border-paper-100/60 md:hidden"
             >
               {nav.menu}
             </button>
@@ -117,36 +109,43 @@ export default function Nav({ home = true }: { home?: boolean }) {
       >
         <div className="container-page flex h-full flex-col">
           <div className="flex h-14 items-center justify-between border-b border-paper-100/10">
-            <span className="type-label text-graphite-400">{hero.edition}</span>
+            <span className="flex items-center gap-2.5">
+              <MonogramMark className="h-7 w-7" />
+              <span className="type-display text-[1.5rem] leading-none">{hero.alias}</span>
+            </span>
             <button
               type="button"
               popoverTarget="site-menu"
               popoverTargetAction="hide"
-              className="type-label border border-paper-100/20 px-3 py-2"
+              className="border border-paper-100/25 px-3.5 py-2 text-[0.9375rem] font-medium"
             >
               {nav.close}
             </button>
           </div>
-          <nav aria-label="Menu" className="flex-1 py-8">
-            <ul className="space-y-1">
+          <nav aria-label="Menu" className="flex-1 py-6">
+            <ul>
               {nav.items.map((item) => (
                 <li key={item.href}>
                   <a
                     href={`${base}${item.href}`}
                     onClick={closeMenu}
-                    className="flex items-baseline gap-4 border-b border-paper-100/10 py-3"
+                    className="type-display block border-b border-paper-100/10 py-3 text-[3.25rem]"
                   >
-                    <span className="type-label text-signal tabular-nums">{item.index}</span>
-                    <span className="type-display text-[3.25rem]">{item.label}</span>
+                    {item.label}
                   </a>
                 </li>
               ))}
             </ul>
           </nav>
-          <p className="type-label flex items-center gap-2 pb-8 text-paper-100">
-            <StatusDot />
-            {hero.status} · JKT {time ?? '--:--'}
-          </p>
+          <div className="space-y-2 pb-8">
+            <p className="flex items-center gap-2.5 font-medium">
+              <StatusDot />
+              {hero.status}
+            </p>
+            <a href={`mailto:${contact.email}`} className="block text-graphite-300 underline underline-offset-4">
+              {contact.email}
+            </a>
+          </div>
         </div>
       </div>
     </>

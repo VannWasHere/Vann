@@ -6,7 +6,8 @@
  * Name the source file after the project's slug (assets/projects/<slug>.png),
  * then run: npm run images
  *
- * Output names carry a content hash, so they can be cached forever.
+ * Output names carry a content hash, so they can be cached forever, and a file
+ * that is already there doesn't need encoding again.
  */
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -31,6 +32,7 @@ const PIPELINE_VERSION = 1
 await mkdir(OUTPUT, { recursive: true })
 
 const files = (await readdir(SOURCE)).filter((file) => INPUT_TYPES.has(extname(file).toLowerCase())).sort()
+const existing = new Set(await readdir(OUTPUT))
 const manifest = {}
 const written = new Set()
 
@@ -57,11 +59,13 @@ for (const file of files) {
   for (const w of widths) {
     for (const format of ['avif', 'webp']) {
       const name = `${slug}-${w}.${hash}.${format}`
+      written.add(name)
+      entry[format][w] = name
+      if (existing.has(name)) continue
+
       const pipeline = base().resize({ width: w })
       const buffer = format === 'avif' ? await pipeline.avif(AVIF).toBuffer() : await pipeline.webp(WEBP).toBuffer()
       await writeFile(resolve(OUTPUT, name), buffer)
-      written.add(name)
-      entry[format][w] = name
       console.log(`${name.padEnd(48)} ${(buffer.length / 1024).toFixed(1).padStart(7)} kB`)
     }
   }

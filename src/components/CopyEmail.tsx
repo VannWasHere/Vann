@@ -28,17 +28,17 @@ export default function CopyEmail({ email, copyLabel, copiedLabel, className }: 
   }
 
   return (
-    <div className={cn('flex min-w-0 items-center gap-3', className)}>
+    <div className={cn('flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3', className)}>
       <a
         href={`mailto:${email}`}
-        className="min-w-0 truncate text-lg font-medium underline decoration-current/30 underline-offset-4 transition-colors hover:decoration-current md:text-xl"
+        className="min-w-0 text-[clamp(1.35rem,3.2vw,2.5rem)] leading-tight font-medium tracking-[-0.02em] break-all text-paper-100 underline decoration-paper-100/30 decoration-2 underline-offset-[0.18em] transition-colors hover:decoration-signal"
       >
         {email}
       </a>
       <button
         type="button"
         onClick={copy}
-        className="type-label shrink-0 border border-current/30 px-2.5 py-1.5 transition-colors hover:bg-ink hover:text-paper-100"
+        className="h-10 shrink-0 border border-paper-100/30 px-4 font-medium text-paper-100 transition-colors hover:border-paper-100 hover:bg-paper-100 hover:text-ink"
       >
         <span aria-live="polite">{copied ? copiedLabel : copyLabel}</span>
       </button>

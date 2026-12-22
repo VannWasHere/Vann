@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   FONTS — self-hosted, latin + latin-ext only. Instrument Sans carries both the
-   condensed display cut (wdth 75) and body text, so one preloaded file covers
-   the LCP headline.
+   FONTS — self-hosted, latin + latin-ext only. Instrument Sans carries the
+   condensed display cut (wdth 75), statements and body text, so one preloaded
+   file covers the LCP headline. JetBrains Mono only prints the box labels.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @font-face {
@@ -27,15 +27,6 @@
 }
 
 @font-face {
-  font-family: 'Instrument Serif';
-  font-style: italic;
-  font-display: swap;
-  font-weight: 400;
-  src: url('@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
   font-family: 'JetBrains Mono Variable';
   font-style: normal;
   font-display: swap;
@@ -45,8 +36,8 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   TOKENS — "Shipped": graphite, paper, signal red. The default Tailwind palette
-   is cleared so only these colours can appear.
+   TOKENS — "Shipped": graphite, paper, signal red, and kraft for the box. The
+   default Tailwind palette is cleared so only these colours can appear.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @theme {
@@ -79,8 +70,12 @@
   --color-signal-600: #dc2626;
   --color-signal-700: #b91c1c;
 
+  /* Kraft board, only for the CSS box: the colour the WebGL box shows under its
+     lights (its texture's own colour is #c29a6b, src/three/textures/canvas.ts),
+     so nothing jumps when the canvas fades in over it */
+  --color-kraft: #e3b47d;
+
   --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -102,8 +97,12 @@
   }
 
   body {
-    @apply bg-graphite-950 font-sans text-paper-100 antialiased;
+    @apply bg-graphite-950 font-sans text-[1.0625rem] leading-normal text-paper-100 antialiased md:text-lg;
     overflow-x: clip;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   ::selection {
@@ -136,7 +135,7 @@
    TYPE
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Condensed caps — headlines, crate markings, big numbers */
+/* Condensed caps: the name, titles, crate markings */
 @utility type-display {
   font-family: var(--font-sans);
   font-stretch: 75%;
@@ -146,22 +145,21 @@
   line-height: 0.86;
 }
 
-/* Editorial italic accents */
-@utility type-serif {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+/* Sentence-case statements: normal width, tight, balanced */
+@utility type-statement {
+  font-family: var(--font-sans);
+  font-stretch: 100%;
+  font-weight: 540;
+  letter-spacing: -0.028em;
+  line-height: 1.02;
+  text-wrap: balance;
 }
 
-/* Manifest labels: small mono caps */
+/* Small UI text: labels, meta, captions. Sentence case, never tracked out */
 @utility type-label {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  line-height: 1.45;
-  font-weight: 450;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 500;
 }
 
 @utility container-page {
@@ -183,139 +181,36 @@
   color: var(--color-ink);
 }
 
-/* Faint 12-column guides */
-@utility guides {
-  background-image: linear-gradient(to right, rgb(239 236 228 / 0.035) 1px, transparent 1px);
-  background-size: calc(100% / 12) 100%;
+/* Cartons on the archive page: the same board and tape as the project box, seen
+   front on. --board shades the kraft, --tape sets the tape's width. */
+.carton {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--board, var(--color-kraft));
+  /* Lit from above, like the box on the home page */
+  background-image: linear-gradient(rgb(255 255 255 / 0.2), transparent 4rem, transparent 75%, rgb(0 0 0 / 0.1));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 -3px 0 rgb(0 0 0 / 0.16);
 }
 
-/* Perforated postage-stamp edge */
-@utility perforated {
-  --r: 5px;
-  padding: calc(2 * var(--r));
-  -webkit-mask:
-    conic-gradient(#000 0 0) content-box,
-    radial-gradient(var(--r), #0000 97%, #000) var(--r) var(--r) / calc(2 * var(--r)) calc(2 * var(--r)) round;
-  mask:
-    conic-gradient(#000 0 0) content-box,
-    radial-gradient(var(--r), #0000 97%, #000) var(--r) var(--r) / calc(2 * var(--r)) calc(2 * var(--r)) round;
-}
-
-/* Corner registration marks, drawn with gradients so they need no markup */
-@utility registration {
-  --mark: rgb(239 236 228 / 0.28);
-  background:
-    linear-gradient(var(--mark), var(--mark)) top left / 14px 1px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) top left / 1px 14px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) top right / 14px 1px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) top right / 1px 14px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom left / 14px 1px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom left / 1px 14px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom right / 14px 1px no-repeat,
-    linear-gradient(var(--mark), var(--mark)) bottom right / 1px 14px no-repeat;
+.carton__tape {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--tape, 4.25rem);
+  aspect-ratio: 1.55;
+  translate: -50% 0;
+  background: linear-gradient(90deg, #c42b2b 0 2.5%, var(--color-signal) 2.5% 97.5%, #c42b2b 97.5%);
+  /* Torn on the dispenser's teeth */
+  clip-path: polygon(0 0, 100% 0, 100% 92%, 88.9% 100%, 77.8% 92%, 66.7% 100%, 55.6% 92%, 44.4% 100%, 33.3% 92%, 22.2% 100%, 11.1% 92%, 0 100%);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MOTION — transform and opacity only, everything off under reduced motion
+   MOTION — only in answer to the visitor (open, turn, copy), transform and
+   opacity only, everything off under reduced motion
    ═══════════════════════════════════════════════════════════════════════════ */
-
-/* Scroll reveals: src/lib/reveal.ts only adds .reveal-pending to elements that
-   start below the fold, so prerendered content is never hidden without JS */
-[data-reveal] {
-  transition:
-    opacity 0.9s var(--ease-out-expo),
-    transform 0.9s var(--ease-out-expo);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-[data-reveal].reveal-pending {
-  opacity: 0;
-  transform: translate3d(0, 28px, 0);
-}
-
-/* Masked line reveal — the line slides up from behind its own baseline */
-[data-reveal='line'] {
-  display: block;
-  overflow: hidden;
-  padding-bottom: 0.06em;
-}
-
-[data-reveal='line'] > * {
-  display: block;
-  transition: transform 1.1s var(--ease-out-expo);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-[data-reveal='line'].reveal-pending {
-  opacity: 1;
-  transform: none;
-}
-
-[data-reveal='line'].reveal-pending > * {
-  transform: translate3d(0, 108%, 0);
-}
-
-/* Hairlines that draw themselves in */
-[data-reveal='rule'] {
-  transform-origin: left center;
-}
-
-[data-reveal='rule'].reveal-pending {
-  opacity: 1;
-  transform: scaleX(0);
-}
-
-.marquee-track {
-  animation: marquee var(--marquee-duration, 42s) linear infinite;
-}
-
-.marquee:hover .marquee-track {
-  animation-play-state: paused;
-}
-
-@keyframes marquee {
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-/* Route line in Tracking history: drawn by scroll where supported */
-.route-progress {
-  transform-origin: top center;
-}
-
-@supports (animation-timeline: view()) {
-  .route-progress {
-    animation: route-draw linear both;
-    animation-timeline: view();
-    animation-range: entry 10% cover 55%;
-  }
-}
-
-@keyframes route-draw {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
-.status-ping {
-  animation: status-ping 2.4s var(--ease-out-expo) infinite;
-}
-
-@keyframes status-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  70%,
-  100% {
-    transform: scale(2.6);
-    opacity: 0;
-  }
-}
 
 /* Native dialog with an entry transition (no JS animation) */
 dialog.case-file {
@@ -394,24 +289,95 @@ dialog.case-file[open]::backdrop {
   outline: none;
 }
 
-/* Printing shouldn't depend on having scrolled past everything first */
-@media print {
-  [data-reveal].reveal-pending,
-  [data-reveal='line'].reveal-pending > * {
-    opacity: 1 !important;
-    transform: none !important;
+/* The project box in CSS 3D (src/components/BoxPoster.tsx). Camera, angle and
+   size come from src/lib/box.ts; container units resolve against the stage. */
+.box-poster {
+  --edge: var(--edge-wide);
+  position: absolute;
+  inset: 0;
+  /* Sideways drags turn the box; vertical swipes still scroll the page */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+@container (orientation: portrait) {
+  .box-poster {
+    --edge: var(--edge-tall);
   }
 }
 
+.box-poster__cube {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--edge);
+  height: var(--edge);
+  margin: calc(var(--edge) / -2) 0 0 calc(var(--edge) / -2);
+  transform-style: preserve-3d;
+  transition: transform 1.1s var(--ease-out-expo);
+}
+
+/* Hidden behind the live canvas: nothing to animate */
+.box-poster__cube[data-still] {
+  transition: none;
+}
+
+.box-poster__face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  cursor: pointer;
+  /* Tape and print are sized in the face's units, like the texture */
+  container-type: size;
+}
+
+.box-poster__tape,
+.box-poster__shade {
+  position: absolute;
+  pointer-events: none;
+}
+
+.box-poster__tape {
+  top: 0;
+  overflow: hidden;
+  /* Deeper edges where the tape folds over the box, as on the texture */
+  background: linear-gradient(90deg, #c42b2b 0 2.5%, var(--color-signal) 2.5% 97.5%, #c42b2b 97.5%);
+}
+
+/* The branded print running down the tape (drawTape in faces.ts) */
+.box-poster__print {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  writing-mode: vertical-rl;
+  font: 700 2.2cqw / 1 var(--font-mono);
+  letter-spacing: 0.7cqw;
+  white-space: nowrap;
+  color: rgb(251 250 246 / 0.92);
+}
+
+.box-poster__shade {
+  inset: 0;
+  background: #000;
+  transition: opacity 1.1s var(--ease-out-expo);
+}
+
+/* Hints that only hold once a 3D scene is running */
+[data-stage='poster'] ~ .live-only {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [data-reveal],
-  [data-reveal='line'] > * {
-    transition-duration: 0.01ms !important;
+  .box-poster__cube,
+  .box-poster__shade {
+    transition: none;
   }
 
-  .marquee-track,
-  .route-progress,
-  .status-ping {
-    animation: none !important;
+  /* Fade only: no movement */
+  dialog.case-file,
+  dialog.case-file[open],
+  .menu-sheet,
+  .menu-sheet:popover-open {
+    transform: none;
   }
 }

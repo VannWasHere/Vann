@@ -35,14 +35,18 @@ export function Asterisk({ className }: GlyphProps) {
   )
 }
 
-const toPath = (points: number[][]) => `M${points.map(([x, y]) => `${x} ${y}`).join('L')}Z`
+const V_PATH = `M${monogram.v.points.map(([x, y]) => `${x} ${y}`).join('L')}Z`
 
-/** The V monogram, flat — same geometry as the favicon and the 3D model. */
-export function MonogramMark({ className, thickClassName = 'fill-paper-100' }: GlyphProps & { thickClassName?: string }) {
+/**
+ * The V-dot mark, flat: a heavy V with a red box for its full stop. Same
+ * geometry as the favicons and the 3D model (src/data/monogram.json).
+ */
+export function MonogramMark({ className, inkClassName = 'fill-paper-100' }: GlyphProps & { inkClassName?: string }) {
+  const { box } = monogram
   return (
     <svg viewBox={`0 0 ${monogram.canvas} ${monogram.canvas}`} aria-hidden="true" focusable="false" className={className}>
-      <path d={toPath(monogram.thick.points)} className={thickClassName} />
-      <path d={toPath(monogram.thin.points)} className="fill-signal" />
+      <path d={V_PATH} className={inkClassName} />
+      <rect x={box.x} y={box.y} width={box.size} height={box.size} className="fill-signal" />
     </svg>
   )
 }

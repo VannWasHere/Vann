@@ -5,6 +5,7 @@ import {
   LABEL,
   MUTED,
   RED,
+  TAPE_RED,
   RED_DEEP,
   createCanvas,
   display,
@@ -17,6 +18,16 @@ import {
   mono,
   setTracking,
 } from './canvas'
+import {
+  TAB_LENGTH,
+  TAB_TEETH,
+  TAB_TOOTH_DEPTH,
+  TAPE_LEFT,
+  TAPE_PRINT,
+  TAPE_RIGHT,
+  tapePrintOffsets,
+  type Tape,
+} from '../../lib/box'
 
 export type ProjectFace = {
   kind: 'project'
@@ -25,7 +36,8 @@ export type ProjectFace = {
   type: string
   year: string
   tech: string[]
-  live: boolean
+  /** "Live", "In development"… */
+  stamp: string
   tracking: string
   initials: string
   image?: { small: string; large: string }
@@ -44,14 +56,8 @@ export type ArchiveFace = {
 
 export type CubeFace = ProjectFace | ArchiveFace
 
-/** Where the packing tape crosses a face. */
-export type Tape = 'none' | 'tab' | 'full'
-
 // Layout is designed on a 1000-unit square and scaled to the texture size.
 // The outer ~30 units wrap around the rounded edge of the box.
-const TAPE_LEFT = 418
-const TAPE_RIGHT = 582
-const TAB_LENGTH = 168
 
 function drawTape(ctx: CanvasRenderingContext2D, u: number, tape: Tape) {
   if (tape === 'none') return
@@ -68,15 +74,16 @@ function drawTape(ctx: CanvasRenderingContext2D, u: number, tape: Tape) {
     ctx.lineTo(left, end)
   } else {
     // Torn end, as if cut on a dispenser's teeth
-    const teeth = 9
     ctx.lineTo(left + width, end)
-    for (let i = teeth; i >= 0; i--) {
-      const x = left + (width / teeth) * i
-      ctx.lineTo(x, end + (i % 2 === 0 ? 0 : 9 * u))
+    for (let i = TAB_TEETH; i >= 0; i--) {
+      const x = left + (width / TAB_TEETH) * i
+      ctx.lineTo(x, end + (i % 2 === 0 ? 0 : TAB_TOOTH_DEPTH * u))
     }
   }
   ctx.closePath()
-  ctx.fillStyle = RED
+  // A shade deeper than the brand red: under the lights it renders as #ef4444,
+  // the colour the CSS box prints its tape in
+  ctx.fillStyle = TAPE_RED
   ctx.fill()
   ctx.clip()
 
@@ -92,7 +99,7 @@ function drawTape(ctx: CanvasRenderingContext2D, u: number, tape: Tape) {
   ctx.font = mono(22 * u, 700)
   setTracking(ctx, `${7 * u}px`)
   ctx.textBaseline = 'middle'
-  for (let x = 18 * u; x < end; x += 210 * u) ctx.fillText('VANN · SHIPPED', x, 0)
+  for (const offset of tapePrintOffsets(tape === 'full' ? 1000 : TAB_LENGTH)) ctx.fillText(TAPE_PRINT, offset * u, 0)
   ctx.restore()
 }
 
@@ -103,7 +110,8 @@ export function drawRoughness(size: number, tape: Tape) {
   ctx.fillStyle = 'rgb(214 214 214)'
   ctx.fillRect(0, 0, size, size)
   if (tape !== 'none') {
-    ctx.fillStyle = 'rgb(70 70 70)'
+    // Satin, not gloss: a glossier tape mirrors the room and washes the brand red out to salmon
+    ctx.fillStyle = 'rgb(180 180 180)'
     const end = tape === 'full' ? size : (TAB_LENGTH + 6) * u
     ctx.fillRect(TAPE_LEFT * u, 0, (TAPE_RIGHT - TAPE_LEFT) * u, end)
   }
@@ -179,7 +187,7 @@ function drawFallbackShot(ctx: CanvasRenderingContext2D, u: number, x: number, y
   ctx.fillStyle = 'rgb(239 236 228 / 0.55)'
   ctx.font = mono(17 * u, 600)
   setTracking(ctx, `${3.5 * u}px`)
-  ctx.fillText(`${initials} · PREVIEW SOON`, x + 20 * u, y + 28 * u)
+  ctx.fillText(`${initials}  PREVIEW SOON`, x + 20 * u, y + 28 * u)
 }
 
 export function drawProjectFace(size: number, face: ProjectFace, shot: ImageBitmap | null, tape: Tape) {
@@ -229,12 +237,17 @@ export function drawProjectFace(size: number, face: ProjectFace, shot: ImageBitm
   ctx.lineWidth = 3 * u
   ctx.strokeRect(shotBox.x, shotBox.y, shotBox.w, shotBox.h)
 
-  // Title
+  // Title: the size, tracking and leading of its CSS twin (the label in
+  // src/components/FaceCard.tsx, set in type-display), so the two wrap the same
+  // way and cross-fade cleanly. Two lines still clear the stack line below.
   ctx.fillStyle = INK
-  setTracking(ctx, '0px')
-  const title = fitLines(ctx, face.title.toUpperCase(), display, width, { start: 124 * u, min: 70 * u, maxLines: 2 })
-  ctx.font = display(title.size)
-  const lineHeight = title.size * 0.9
+  const title = fitLines(ctx, face.title.toUpperCase(), display, width, {
+    start: 105 * u,
+    min: 70 * u,
+    maxLines: 2,
+    tracking: -0.012,
+  })
+  const lineHeight = title.size * 0.86
   let y = 618 * u + title.size * 0.8
   for (const line of title.lines) {
     ctx.fillText(line, left - 2 * u, y)
@@ -245,11 +258,11 @@ export function drawProjectFace(size: number, face: ProjectFace, shot: ImageBitm
   ctx.fillStyle = MUTED
   ctx.font = mono(21 * u)
   setTracking(ctx, `${2.5 * u}px`)
-  ctx.fillText(ellipsize(ctx, face.tech.join(' · ').toUpperCase(), width), left, 836 * u)
+  ctx.fillText(ellipsize(ctx, face.tech.join(', ').toUpperCase(), width), left, 836 * u)
 
   // Barcode + stamp
   drawBarcode(ctx, face.tracking, left, 858 * u, 330 * u, 46 * u)
-  drawStamp(ctx, face.live ? 'LIVE' : 'PRIVATE BUILD', 744 * u, 878 * u, 24 * u)
+  drawStamp(ctx, face.stamp.toUpperCase(), 744 * u, 878 * u, 24 * u)
 
   drawTape(ctx, u, tape)
   return canvas
@@ -323,13 +336,19 @@ export function drawArchiveFace(size: number, face: ArchiveFace, tape: Tape) {
 
   const left = s.x + 30 * u
   const width = s.w - 60 * u
+  // Same size, tracking and leading as the CSS twin (ArchiveLabel in
+  // src/components/FaceCard.tsx); only a longer title would shrink
   ctx.fillStyle = INK
-  const title = fitLines(ctx, face.title.toUpperCase(), display, width, { start: 96 * u, min: 52 * u, maxLines: 3 })
-  ctx.font = display(title.size)
+  const title = fitLines(ctx, face.title.toUpperCase(), display, width, {
+    start: 76 * u,
+    min: 52 * u,
+    maxLines: 3,
+    tracking: -0.012,
+  })
   let y = s.y + 40 * u + title.size * 0.8
   for (const line of title.lines) {
     ctx.fillText(line, left, y)
-    y += title.size * 0.9
+    y += title.size * 0.86
   }
 
   y += 10 * u

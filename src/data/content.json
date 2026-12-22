@@ -1,34 +1,74 @@
 {
     "meta": {
-        "siteName": "Vann",
-        "siteUrl": "",
+        "siteName": "Justine Donovan",
+        "siteUrl": "https://vann-portfolio-tau.vercel.app",
         "locale": "en_US",
+        "language": "en",
+        "image": {
+            "path": "/og.png",
+            "width": 1200,
+            "height": 630,
+            "alt": "Justine Donovan, fullstack software engineer in Jakarta, next to the Vann logo: a V with a red box for a full stop."
+        },
+        "person": {
+            "givenName": "Justine",
+            "familyName": "Donovan",
+            "locality": "Jakarta",
+            "country": "ID",
+            "alumniOf": "Multimedia Nusantara University",
+            "knowsAbout": [
+                "Fullstack web development",
+                "Enterprise software",
+                "AI integration",
+                "Machine learning",
+                "Low-code platforms",
+                "Mobile apps"
+            ]
+        },
         "pages": {
             "home": {
                 "path": "/",
-                "title": "Vann — Justine Donovan, Software Engineer in Jakarta",
-                "description": "Fullstack engineer with a soft spot for AI. Three years of shipping web apps, internal systems, and AI features for retail, banking, telco and HR teams."
+                "title": "Justine Donovan — Fullstack Software Engineer in Jakarta",
+                "description": "Justine Donovan (Vann) is a fullstack software engineer in Jakarta, open for work. Web apps, enterprise systems and AI features with React, Node.js and Python."
             },
             "projects": {
                 "path": "/projects/",
-                "title": "The full manifest — Vann",
-                "description": "Every project Justine Donovan (Vann) has shipped: CMS platforms, HR systems, AI-powered screening, mobile apps and more."
+                "label": "Projects",
+                "title": "Projects by Justine Donovan — Fullstack Engineer, Jakarta",
+                "description": "Every project by Justine Donovan (Vann): a Mac rental platform, AI agents, an automated video studio, HR and banking systems, mobile apps and Roblox games."
             },
             "notFound": {
                 "path": "/404",
-                "title": "Lost in transit — Vann",
+                "title": "Page not found — Justine Donovan",
                 "description": "This page doesn't exist."
             }
         }
     },
     "nav": {
         "items": [
-            { "index": "02", "label": "Work", "href": "#work" },
-            { "index": "03", "label": "About", "href": "#about" },
-            { "index": "04", "label": "Experience", "href": "#experience" },
-            { "index": "05", "label": "Stack", "href": "#stack" },
-            { "index": "06", "label": "Contact", "href": "#contact" }
+            {
+                "label": "Work",
+                "href": "#work"
+            },
+            {
+                "label": "About",
+                "href": "#about"
+            },
+            {
+                "label": "Experience",
+                "href": "#experience"
+            },
+            {
+                "label": "Skills",
+                "href": "#skills"
+            },
+            {
+                "label": "Contact",
+                "href": "#contact"
+            }
         ],
+        "home": "Vann, back to the top",
+        "homePage": "Vann, homepage",
         "menu": "Menu",
         "close": "Close",
         "skip": "Skip to content"
@@ -36,193 +76,166 @@
     "hero": {
         "name": "Justine Donovan",
         "alias": "Vann",
-        "role": "Fullstack Engineer",
-        "location": "Jakarta, ID",
+        "role": "Fullstack software engineer",
+        "location": "Jakarta, Indonesia",
         "timezone": "Asia/Jakarta",
         "status": "Open for work",
-        "edition": "Portfolio — Edition 2026",
-        "tracking": "VN-0001",
-        "lineOne": "Software",
-        "lineTwo": "Engineer",
-        "accent": "with a soft spot for AI",
-        "intro": "Three years of shipping web apps, internal systems, and AI features that make it past the demo stage. Based in Jakarta, usually mid-refactor.",
-        "label": {
-            "title": "Shipping label",
-            "from": "Jakarta, ID",
-            "shipTo": "Your team, anywhere",
-            "service": "Fullstack · AI systems",
-            "route": "JKT → Anywhere"
-        },
-        "figure": "Fig. 01 — The monogram. Drag to spin.",
-        "primaryCta": "Open the box",
-        "secondaryCta": "Get in touch",
-        "industriesLabel": "Built for",
-        "industries": [
-            "Retail & Malls",
-            "Banking",
-            "Telco",
-            "HR Tech",
-            "Enterprise IT"
-        ]
+        "lead": "Fullstack engineer in Jakarta. I build web apps, internal systems and AI features that make it past the demo stage.",
+        "intro": "Three years of shipping for retail, banking, telco and HR teams. Currently at Infracom Technology.",
+        "primaryCta": "See my work",
+        "secondaryCta": "Email me",
+        "hint": "Drag to spin it. Tap the red box.",
+        "basedLabel": "Based in",
+        "based": "Jakarta, Indonesia. Open to remote.",
+        "localTime": "local time",
+        "statusLabel": "Status",
+        "focusLabel": "Focus",
+        "focus": "Fullstack web apps and AI systems"
     },
     "work": {
-        "index": "02",
-        "title": "Selected work",
-        "headline": ["Things I've", "shipped."],
-        "accent": "Five packages, one box.",
-        "intro": "Every face of the box holds a project. Drag to spin it, then click the face pointing at you to open its case file.",
-        "figure": "Fig. 02 — The box",
-        "hint": "Drag to spin · Click to open",
-        "keys": "to turn",
-        "openCase": "Open case file",
-        "openArchive": "Open the archive",
-        "previous": "Previous face",
-        "next": "Next face",
+        "title": "Things I've built",
+        "intro": "Web platforms, AI agents, company systems and a few games. Five of them are on the box, and the packing list below covers the rest.",
+        "boxLabel": "Project box",
+        "hint": "Drag to spin, tap the front to open",
+        "keysHint": "Arrow keys turn the box, Enter opens the front",
+        "openCase": "View details",
+        "openArchive": "See all projects",
+        "previous": "Previous project",
+        "next": "Next project",
         "autoPause": "Pause",
         "autoPauseLabel": "Pause auto-turn",
         "autoResume": "Auto-turn",
         "autoResumeLabel": "Resume auto-turn",
-        "visit": "Visit live site",
-        "private": "Private build — walkthrough on request",
-        "manifestTitle": "Manifest",
-        "manifestMeta": "Every package, newest first",
-        "archiveCta": "Open the full archive",
+        "visit": "Visit the live site",
+        "code": "See the code",
+        "close": "Close",
+        "stack": "Built with",
+        "own": "Own project",
+        "status": {
+            "live": {
+                "stamp": "Live"
+            },
+            "inUse": {
+                "stamp": "In use",
+                "note": "I run this one privately. Ask me for a walkthrough."
+            },
+            "development": {
+                "stamp": "In development",
+                "note": "Not released yet. Ask me for a demo."
+            },
+            "private": {
+                "stamp": "Private build",
+                "note": "Private build. Ask me for a walkthrough."
+            },
+            "public": {
+                "stamp": "Public code"
+            }
+        },
+        "listTitle": "Packing list",
+        "more": "more",
+        "archiveCta": "See all {count} projects",
         "archiveFace": {
             "title": "Vann Shipping Co.",
             "from": "Jakarta, ID",
             "to": "You",
             "note": "Fragile — handle with care",
-            "summary": "The full manifest: every project, private builds included."
+            "summary": "Every project in one place: what I run today, work for clients, the games and the side projects."
         }
     },
     "about": {
-        "sectionIndex": "03",
-        "sectionTitle": "About",
-        "meta": "Bill of lading",
-        "headline": [
+        "headline": "I build the unglamorous systems companies actually run on.",
+        "lead": "Malls, banks and HR teams: most of what I've built lives behind a login screen. Three years in, the interesting part is rarely the framework. It's working out how a business actually runs, then making the software agree with it.",
+        "body": "I came in through the data side (schemas, ERP flows, migrations), which is why I still design the database before I design the screen. Then AI got its hooks in me. Now a good chunk of my work is CV screening, OCR pipelines and the parts of a workflow nobody should be doing by hand.",
+        "facts": [
             {
-                "text": "I build the",
-                "style": "solid"
+                "label": "Now",
+                "value": "Fullstack developer and solution expert at Infracom Technology"
             },
             {
-                "text": "unglamorous systems",
-                "style": "serif"
+                "label": "Based in",
+                "value": "Jakarta, Indonesia. Open to remote."
             },
             {
-                "text": "companies actually run on.",
-                "style": "muted"
+                "label": "Studied",
+                "value": "Information Systems at Multimedia Nusantara University, with a focus on AI. Graduated October 2025."
+            },
+            {
+                "label": "Track record",
+                "value": "3+ years, {count} projects, 5 industries"
             }
         ],
-        "lead": "Malls, banks, and HR teams — most of what I've built lives behind a login screen. Three years in, the interesting part is rarely the framework. It's working out how a business actually runs, then making the software agree with it.",
-        "body": "I came in through the data side — schemas, ERP flows, migrations — which is why I still design the database before I design the screen. Then AI got its hooks in me. Now a good chunk of my work is CV screening, OCR pipelines, and the parts of a workflow nobody should be doing by hand.",
-        "now": {
-            "label": "Currently",
-            "role": "Fullstack Developer & Solution Expert",
-            "company": "Infracom Technology",
-            "since": "Since Jan 2024",
-            "location": "Jakarta, Indonesia — open to remote"
-        },
-        "principlesLabel": "How I work",
+        "principlesTitle": "How I work",
         "principles": [
             {
-                "index": "01",
                 "title": "Model the data first",
                 "body": "Schemas outlive interfaces. Get the relationships right and features stop fighting each other six months in."
             },
             {
-                "index": "02",
                 "title": "Ship it, then polish",
                 "body": "A staging environment nobody uses proves nothing. Put it in front of real users early and let their habits shape the next iteration."
             },
             {
-                "index": "03",
                 "title": "Automate the tedious parts",
                 "body": "Screening, OCR, reporting — if someone is copy-pasting between tabs, that's a feature waiting to be built."
             }
-        ],
-        "stats": [
-            {
-                "value": "3+",
-                "label": "Years building"
-            },
-            {
-                "value": "8+",
-                "label": "Projects shipped"
-            },
-            {
-                "value": "5",
-                "label": "Industries served"
-            },
-            {
-                "value": "4",
-                "label": "Core stacks"
-            }
-        ],
-        "education": {
-            "label": "Education",
-            "campus": "Multimedia Nusantara University",
-            "major": "Information System",
-            "graduated": "Oct 2025",
-            "focus": "Artificial Intelligence",
-            "story": "Information Systems turned out to be the right accident. I spent those years tracing how data moves through a company — schemas, ERP flows, the messy handoffs nobody documents — and somewhere in the middle of it, fell for AI.",
-            "tags": [
-                "Machine Learning",
-                "Deep Learning",
-                "Data Modeling",
-                "System Analysis"
-            ]
-        }
+        ]
     },
     "experienceSection": {
-        "sectionIndex": "04",
-        "sectionTitle": "Experience",
-        "headline": "Tracking history",
-        "accent": "Four stops so far.",
-        "intro": "A timeline of roles that shaped my craft — from teaching fundamentals to architecting enterprise solutions.",
-        "statusLabel": "Status",
-        "status": "In transit",
-        "stops": ["Current location", "In transit", "Checkpoint", "Origin scan"]
+        "title": "Where I've worked",
+        "current": "Current role"
     },
     "skillsSection": {
-        "sectionIndex": "05",
-        "sectionTitle": "Stack",
-        "headline": "The toolbox",
-        "accent": "From pixel to production.",
-        "intro": "Technologies I use to bring ideas to life — from pixel to production."
+        "title": "What I work with",
+        "intro": "Most days that means React or Next.js up front, Node.js, Python or Go behind it, and PostgreSQL underneath."
     },
     "contact": {
-        "sectionIndex": "06",
-        "sectionTitle": "Contact",
-        "meta": "Return address",
-        "title": "Ready to innovate?",
-        "description": "Whether it's a fullstack application, AI integration, or a scalable frontend system — I'm just a message away.",
-        "signoff": "— Vann",
-        "postmark": "Jakarta · 2026",
-        "stamp": "Priority",
+        "title": "Got something to ship?",
+        "description": "Fullstack apps, AI integrations, frontends that need to scale. Tell me what you're building.",
+        "emailLabel": "Email",
+        "email": "justinedonovan812@gmail.com",
         "copy": "Copy",
         "copied": "Copied",
+        "channels": "Or find me on",
         "phoneLabel": "+62 813 1078 3796",
-        "phoneLink": "https://wa.me/6281310783796",
-        "emailLabel": "justinedonovan812@gmail.com",
-        "emailValue": "justinedonovan812@gmail.com"
+        "phoneLink": "https://wa.me/6281310783796"
     },
     "archive": {
-        "sectionIndex": "A",
-        "sectionTitle": "Archive",
-        "title": "The full manifest",
-        "accent": "Everything that left the building.",
-        "intro": "Freelance builds, internal platforms and the college project that started it. Live sites link out; private builds get a walkthrough on request.",
-        "all": "All",
-        "back": "Back to the box"
+        "title": "Every project",
+        "intro": "All {count} of them: what I run today, work for clients and companies, a few Roblox games and a shelf of side projects.",
+        "groupsLabel": "Kinds of project",
+        "groups": {
+            "current": {
+                "title": "Current work",
+                "intro": "My own products, the ones I run and build now."
+            },
+            "client": {
+                "title": "Client and company work",
+                "intro": "Freelance jobs, and systems for the companies I've worked with."
+            },
+            "games": {
+                "title": "Games",
+                "intro": "Roblox games written in Luau with Rojo. All of them are still in development."
+            },
+            "side": {
+                "title": "Side projects",
+                "intro": "Smaller tools, trackers and experiments."
+            }
+        },
+        "sealed": {
+            "title": "{count} sealed boxes",
+            "body": "These belong to the clients and companies I built them for, so there are no screenshots here.",
+            "cta": "Ask me to open one",
+            "to": "To"
+        },
+        "back": "Back to the homepage"
     },
     "notFound": {
-        "code": "404",
-        "title": "Lost in transit",
-        "body": "This package never made it to its destination. It may have been moved, or it never shipped at all.",
-        "cta": "Return to sender"
+        "title": "This page doesn't exist",
+        "body": "The link may be broken, or the page may have moved. Everything on this site is one click from the homepage.",
+        "cta": "Go to the homepage"
     },
     "footer": {
-        "text": "Vann. Designed with aesthetics in mind.",
+        "text": "Built in Jakarta with React and three.js.",
         "top": "Back to top",
         "github": "https://github.com/VannWasHere",
         "linkedin": "https://linkedin.com/in/justinedonovan"

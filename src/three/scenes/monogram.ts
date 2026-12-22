@@ -7,9 +7,12 @@ import {
   Mesh,
   MeshPhysicalMaterial,
   Quaternion,
+  Raycaster,
   Shape,
   Vector2,
+  Vector3,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import monogram from '../../data/monogram.json'
 import { Stage, type Controller } from '../Stage'
 import { createEnvironment } from '../environment'
@@ -22,8 +25,8 @@ export type MonogramOptions = {
 }
 
 const CANVAS = monogram.canvas
-const DEPTH = 7
-const FILLET = 1.3
+const DEPTH = 8
+const FILLET = 1.2
 
 /**
  * The 64-unit canvas spans this share of the stage. The poster SVG in
@@ -35,12 +38,26 @@ const REST = new Euler(0.1, -0.36, 0)
 const TILT_YAW = 0.42
 const TILT_PITCH = 0.26
 const SPIN_SPEED = 2.6 // radians per stage-width of drag
+const CLICK_SLOP = 6 // px
+
+// The full stop is a little parcel, sitting loose in its spot
+const SIZE = monogram.box.size
+const PARCEL_HOME = new Vector3(monogram.box.x + SIZE / 2 - CANVAS / 2, CANVAS / 2 - (monogram.box.y + SIZE / 2), 0)
+/** Hops climb along the V's right arm (x per unit of height), so the parcel never cuts into the letter */
+const ALONG_ARM = 0.36
+const GRAVITY = 260 // canvas units per s²
+const HOP_SPEED = 54
+const BOUNCE = 0.34
+const DROP_FROM = 40
+/** A throw faster than this (rad/s) knocks the parcel over */
+const KNOCK_SPEED = 7
+const MAX_LAG = 0.45
 
 /**
- * Builds a stem with softly rounded corners. Rounding first keeps the extrude
- * bevel from spiking out of the V's acute tips.
+ * Rounds the outline's corners first, which keeps the extrude bevel from
+ * spiking out of the V's acute tips.
  */
-function stemShape(points: number[][]) {
+function outlineShape(points: number[][]) {
   // SVG space (y down) → three.js space (y up), centred on the canvas
   const pts = points.map(([x, y]) => new Vector2(x - CANVAS / 2, CANVAS / 2 - y))
   const shape = new Shape()
@@ -60,14 +77,14 @@ function stemShape(points: number[][]) {
   return shape
 }
 
-function stemGeometry(points: number[][]) {
-  const geometry = new ExtrudeGeometry(stemShape(points), {
+function letterGeometry(points: number[][]) {
+  const geometry = new ExtrudeGeometry(outlineShape(points), {
     depth: DEPTH,
     curveSegments: 6,
     bevelEnabled: true,
-    bevelThickness: 1.1,
+    bevelThickness: 1.2,
     bevelSize: 0.8,
-    // Pulls the bevel inside the outline so the silhouette matches the 2D mark
+    // Pulls the bevel inside the outline so the silhouette matches the flat mark
     bevelOffset: -0.8,
     bevelSegments: 5,
   })
@@ -79,6 +96,9 @@ function stemGeometry(points: number[][]) {
 /** Exponential smoothing that behaves the same at any frame rate. */
 const damp = (current: number, target: number, lambda: number, dt: number) =>
   MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt))
+
+/** Shortest signed angle, so wrapping the spin never reads as a sudden turn. */
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
 
 export async function mount(host: HTMLElement, context: SceneContext, options: MonogramOptions): Promise<SceneHandle> {
   const stage = new Stage(host, context.caps, { fov: 30, cameraZ: 10, onContextLost: context.onContextLost })
@@ -103,30 +123,37 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
   rim.position.set(5, 1.5, -4)
   scene.add(key, rim)
 
+  // The letter and the parcel's tape band share one material (one shader program)
   const ceramic = new MeshPhysicalMaterial({
-    color: '#f2efe8',
+    color: monogram.v.color,
     roughness: 0.34,
     clearcoat: 1,
     clearcoatRoughness: 0.16,
   })
-  // Less clearcoat than the ceramic so the red stays saturated in the highlights
-  const lacquer = new MeshPhysicalMaterial({
-    color: monogram.thin.color,
-    roughness: 0.38,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.25,
-    envMapIntensity: 0.7,
+  // Painted board: less clearcoat than the ceramic, so the red stays saturated
+  // (a shade deeper than the flat mark's red, which the lights lift back up)
+  const paint = new MeshPhysicalMaterial({
+    color: '#d42a2a',
+    roughness: 0.5,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.35,
+    envMapIntensity: 0.6,
   })
 
-  // The thick stem's seam is overlapped in the 2D mark to hide anti-aliasing;
-  // in 3D the stems simply meet, so pull it back to the shared edge.
-  const thickPoints = monogram.thick.points.map(([x, y]) => [Math.min(x, 32), y])
-  const thick = new Mesh(stemGeometry(thickPoints), ceramic)
-  const thin = new Mesh(stemGeometry(monogram.thin.points), lacquer)
+  const letter = new Mesh(letterGeometry(monogram.v.points), ceramic)
+
+  // The tape band wraps the parcel front to back, standing just proud of the board
+  const parcel = new Group()
+  const proud = 0.12
+  parcel.add(
+    new Mesh(new RoundedBoxGeometry(SIZE, SIZE, SIZE, 4, 0.9), paint),
+    new Mesh(new RoundedBoxGeometry(SIZE * 0.26, SIZE + proud * 2, SIZE + proud * 2, 3, 0.9 + proud), ceramic)
+  )
+  parcel.position.copy(PARCEL_HOME)
 
   const pivot = new Group()
   const model = new Group()
-  model.add(thick, thin)
+  model.add(letter, parcel)
   pivot.add(model)
   scene.add(pivot)
 
@@ -143,8 +170,21 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
 
   const tilt = { x: 0, y: 0, targetX: 0, targetY: 0 }
   const spin = { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0 }
+
+  // The parcel: hop height above its spot, a roll about x, and a lag that
+  // trails the letter's turn. The intro drops it in, rolling into place.
+  let hop = animateIntro ? DROP_FROM : 0
+  let hopVelocity = 0
+  let roll = animateIntro ? -Math.PI / 2 : 0
+  let rollTarget = 0
+  let rollVelocity = 0
+  const lag = { x: 0, y: 0, vx: 0, vy: 0 }
+  const turn = { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0 }
+
   let dragging = false
+  let moved = false
   let pointerId = -1
+  let downAt = { x: 0, y: 0 }
   let lastPointer = { x: 0, y: 0, t: 0 }
   let floatClock = 0
   let floatAmp = 0
@@ -154,6 +194,14 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
   const wake = (seconds = 2.5) => {
     awakeUntil = Math.max(awakeUntil, now + seconds)
     stage.invalidate()
+  }
+
+  /** Sends the parcel up the arm and over in a full roll. */
+  const knock = (direction: number) => {
+    if (caps.reducedMotion) return
+    hopVelocity = Math.max(hopVelocity, HOP_SPEED)
+    rollTarget += direction * Math.PI * 2
+    wake()
   }
 
   const controller: Controller = {
@@ -166,7 +214,7 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
       now = elapsed
       const awake = dragging || now < awakeUntil
 
-      // Intro: inflate from the flat poster, then turn to the rest pose
+      // Intro: the letter inflates from the flat poster and turns to its rest pose
       if (intro < 1) intro = Math.min(1, intro + dt / 1.5)
       if (depth !== 1 || depthVelocity !== 0) {
         depthVelocity += (-(depth - 1) * 140 - depthVelocity * 13) * dt
@@ -176,7 +224,7 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
           depthVelocity = 0
         }
       }
-      model.scale.z = Math.max(0.02, depth)
+      letter.scale.z = Math.max(0.02, depth)
 
       // Pointer tilt
       tilt.x = damp(tilt.x, tilt.targetX, 4.5, dt)
@@ -194,6 +242,45 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
           spin.pitch = damp(spin.pitch, 0, 3, dt)
         }
       }
+
+      // Parcel hops are ballistic, with dwindling bounces
+      if (hop > 0 || hopVelocity !== 0) {
+        hopVelocity -= GRAVITY * dt
+        hop += hopVelocity * dt
+        if (hop <= 0) {
+          hop = 0
+          hopVelocity = hopVelocity < -14 ? -hopVelocity * BOUNCE : 0
+        }
+      }
+
+      // Roll on to the next whole turn (or back upright after the drop)
+      if (roll !== rollTarget || rollVelocity !== 0) {
+        rollVelocity += ((rollTarget - roll) * 85 - rollVelocity * 12) * dt
+        roll += rollVelocity * dt
+        if (Math.abs(rollTarget - roll) < 0.0005 && Math.abs(rollVelocity) < 0.005) {
+          // Whole turns look the same: count from zero again
+          roll = rollTarget = 0
+          rollVelocity = 0
+        }
+      }
+
+      // The parcel trails the letter's turn, then swings back past centre
+      const yaw = spin.yaw + tilt.y
+      const pitch = spin.pitch + tilt.x
+      if (dt > 0) {
+        const follow = 1 - Math.exp(-18 * dt)
+        turn.vYaw += (wrap(yaw - turn.yaw) / dt - turn.vYaw) * follow
+        turn.vPitch += ((pitch - turn.pitch) / dt - turn.vPitch) * follow
+      }
+      turn.yaw = yaw
+      turn.pitch = pitch
+      lag.vy += ((-turn.vYaw * 0.06 - lag.y) * 140 - lag.vy * 9) * dt
+      lag.vx += ((-turn.vPitch * 0.06 - lag.x) * 140 - lag.vx * 9) * dt
+      lag.y = MathUtils.clamp(lag.y + lag.vy * dt, -MAX_LAG, MAX_LAG)
+      lag.x = MathUtils.clamp(lag.x + lag.vx * dt, -MAX_LAG, MAX_LAG)
+
+      parcel.position.set(PARCEL_HOME.x + hop * ALONG_ARM, PARCEL_HOME.y + hop, PARCEL_HOME.z)
+      parcel.rotation.set(lag.x + roll, lag.y, 0)
 
       // Gentle float while the visitor is around
       if (!caps.reducedMotion) {
@@ -216,6 +303,12 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
       const settling =
         intro < 1 ||
         depth !== 1 ||
+        hop !== 0 ||
+        hopVelocity !== 0 ||
+        roll !== rollTarget ||
+        rollVelocity !== 0 ||
+        Math.abs(lag.x) + Math.abs(lag.y) > 0.0005 ||
+        Math.abs(lag.vx) + Math.abs(lag.vy) > 0.005 ||
         Math.abs(tilt.x - tilt.targetX) > 0.0005 ||
         Math.abs(tilt.y - tilt.targetY) > 0.0005 ||
         Math.abs(spin.yaw) > 0.0005 ||
@@ -227,6 +320,15 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
 
   // ── Input ────────────────────────────────────────────────────────────────
   const root = options.interactionRoot() ?? host
+  const { canvas } = stage
+  const raycaster = new Raycaster()
+  const ndc = new Vector2()
+
+  const overParcel = (event: PointerEvent) => {
+    stage.toNdc(event, ndc)
+    raycaster.setFromCamera(ndc, stage.camera)
+    return raycaster.intersectObject(parcel, true).length > 0
+  }
 
   const onHover = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return
@@ -235,6 +337,7 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
     const ny = MathUtils.clamp(((event.clientY - rect.top) / rect.height) * 2 - 1, -1.5, 1.5)
     tilt.targetY = (nx / 1.5) * TILT_YAW
     tilt.targetX = (ny / 1.5) * TILT_PITCH
+    if (!dragging && event.target === canvas) canvas.style.cursor = overParcel(event) ? 'pointer' : 'grab'
     wake()
   }
 
@@ -248,17 +351,26 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
     // One pointer at a time (a second finger would make the logo jump), primary button only
     if (dragging || event.button !== 0) return
     dragging = true
+    moved = false
     pointerId = event.pointerId
-    stage.canvas.setPointerCapture(pointerId)
-    stage.canvas.style.cursor = 'grabbing'
+    canvas.setPointerCapture(pointerId)
+    downAt = { x: event.clientX, y: event.clientY }
     lastPointer = { x: event.clientX, y: event.clientY, t: event.timeStamp }
-    spin.vYaw = 0
-    spin.vPitch = 0
     wake()
   }
 
   const onMove = (event: PointerEvent) => {
     if (!dragging || event.pointerId !== pointerId) return
+    if (!moved) {
+      // A press only becomes a spin once it travels; taps stay taps
+      if (Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) <= CLICK_SLOP) return
+      moved = true
+      spin.vYaw = 0
+      spin.vPitch = 0
+      canvas.style.cursor = 'grabbing'
+      lastPointer = { x: event.clientX, y: event.clientY, t: event.timeStamp }
+      return
+    }
     const dx = event.clientX - lastPointer.x
     const dy = event.clientY - lastPointer.y
     const dt = Math.max(1, event.timeStamp - lastPointer.t) / 1000
@@ -271,32 +383,41 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
     wake()
   }
 
-  // pointerup, pointercancel and lostpointercapture all end the drag, so a
+  // pointerup, pointercancel and lostpointercapture all end the press, so a
   // missed release can never leave the logo stuck mid-spin
   const onUp = (event: PointerEvent) => {
     if (!dragging || event.pointerId !== pointerId) return
     dragging = false
     pointerId = -1
-    stage.canvas.style.cursor = 'grab'
-    if (stage.canvas.hasPointerCapture(event.pointerId)) stage.canvas.releasePointerCapture(event.pointerId)
+    canvas.style.cursor = 'grab'
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+
+    if (!moved) {
+      // A tap on the parcel knocks it over
+      if (event.type === 'pointerup' && overParcel(event)) knock(1)
+      wake()
+      return
+    }
     // A pause before letting go means no throw
     if (event.type !== 'pointerup' || event.timeStamp - lastPointer.t > 90) {
       spin.vYaw = 0
       spin.vPitch = 0
     }
+    // A hard throw sends the parcel tumbling too
+    if (Math.abs(spin.vYaw) > KNOCK_SPEED) knock(Math.sign(spin.vYaw))
     // Spin the shortest way home
-    spin.yaw = Math.atan2(Math.sin(spin.yaw), Math.cos(spin.yaw))
+    spin.yaw = wrap(spin.yaw)
     wake()
   }
 
-  stage.canvas.addEventListener('pointerdown', onDown)
-  stage.canvas.addEventListener('pointermove', onMove)
-  stage.canvas.addEventListener('pointerup', onUp)
-  stage.canvas.addEventListener('pointercancel', onUp)
-  stage.canvas.addEventListener('lostpointercapture', onUp)
-  stage.canvas.style.cursor = 'grab'
+  canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointermove', onMove)
+  canvas.addEventListener('pointerup', onUp)
+  canvas.addEventListener('pointercancel', onUp)
+  canvas.addEventListener('lostpointercapture', onUp)
+  canvas.style.cursor = 'grab'
   // Horizontal drags spin; vertical swipes and pinch-zoom stay with the page
-  stage.canvas.style.touchAction = 'pan-y pinch-zoom'
+  canvas.style.touchAction = 'pan-y pinch-zoom'
 
   if (caps.debug) void import('../debug').then(({ attachDebug }) => attachDebug(stage, 'monogram'))
 

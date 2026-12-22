@@ -1,134 +1,199 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { projects } from 'virtual:projects'
 import content from '../data/content.json'
-import Barcode from '../components/Barcode'
+import CaseFile from '../components/CaseFile'
 import Footer from '../components/Footer'
 import Nav from '../components/Nav'
-import ProjectImage from '../components/ProjectImage'
-import SectionHeader from '../components/SectionHeader'
-import Stamp from '../components/Stamp'
-import TechChip from '../components/TechChip'
-import { Arrow } from '../components/Glyphs'
-import { projectType, projectTypes, projects, trackingCode, type Project } from '../lib/projects'
-import { revealDelay, useReveal } from '../lib/reveal'
-import { cn } from '../utils'
+import { ClientCard, FeatureCard, GameCard, SideCard } from '../components/ProjectCards'
+import SealedBox from '../components/SealedBox'
+import type { GroupId, Project } from '../lib/projects'
+import { cn, fill } from '../utils'
 
-const { archive, work } = content
-const ALL = archive.all
-const years = projects.map((project) => Number(project.year))
+const { archive } = content
 
-function ArchiveCard({ project }: { project: Project }) {
+const inGroup = (id: GroupId) => projects.filter((project) => project.group === id)
+
+const current = inGroup('current')
+const client = inGroup('client')
+const games = inGroup('games')
+const side = inGroup('side')
+
+// Client work with a picture gets a card; the rest stays in its box
+const shown = client.filter((project) => project.image)
+const sealed = client.filter((project) => !project.image)
+
+const GROUPS: { id: GroupId; count: number }[] = [
+  { id: 'current', count: current.length },
+  { id: 'client', count: client.length },
+  { id: 'games', count: games.length },
+  { id: 'side', count: side.length },
+]
+
+/* ── The wall of sealed boxes ─────────────────────────────────────────────── */
+
+// Boxes of different widths, so their seams don't line up from one course to the next
+const COURSES = [
+  [5, 4, 3],
+  [4, 3, 5],
+  [3, 5, 4],
+]
+const LAST_COURSE: Record<number, number[]> = { 1: [12], 2: [6, 6] }
+const SPAN: Record<number, string> = {
+  3: 'xl:col-span-3',
+  4: 'xl:col-span-4',
+  5: 'xl:col-span-5',
+  6: 'xl:col-span-6',
+  12: 'xl:col-span-12',
+}
+// No two sheets of kraft come out the same
+const BOARDS = ['#e3b47d', '#dcab73', '#e6ba86', '#d6a46c', '#e0b079']
+
+/** Columns (of 12) for each box: courses of three, then whatever is left over. */
+function wall(count: number) {
+  const full = Math.floor(count / 3)
+  return [...Array.from({ length: full }, (_, i) => COURSES[i % COURSES.length]).flat(), ...(LAST_COURSE[count % 3] ?? [])]
+}
+
+const spans = wall(sealed.length)
+
+/* ── Page ─────────────────────────────────────────────────────────────────── */
+
+function Group({ id, children }: { id: GroupId; children: ReactNode }) {
+  const { title, intro } = archive.groups[id]
   return (
-    <article className="surface-paper flex h-full flex-col border border-ink/20">
-      <header className="type-label flex items-center justify-between border-b border-ink/15 px-5 py-3 text-ink-muted">
-        <span className="tabular-nums">{trackingCode(project)}</span>
-        <span className="tabular-nums">{project.year}</span>
-      </header>
-      <div className="border-b border-ink/15 p-3">
-        <ProjectImage
-          project={project}
-          sizes="(min-width: 1280px) 28rem, (min-width: 768px) 46vw, calc(100vw - 2.5rem)"
-          className="aspect-[16/10] w-full object-cover"
-        />
+    <section id={id} aria-labelledby={`${id}-title`} className="border-t border-paper-100/10 py-20 md:py-28">
+      <div className="container-page">
+        <h2 id={`${id}-title`} className="type-display text-[clamp(2.9rem,7.2vw,7rem)]">
+          {title}
+        </h2>
+        <p className="mt-5 max-w-[50ch] text-lg leading-relaxed text-graphite-300 md:text-xl">{intro}</p>
+        {children}
       </div>
-      <div className="flex flex-1 flex-col px-5 pt-5 pb-6">
-        <p className="type-label text-ink-muted">{projectType(project)}</p>
-        <h2 className="type-display mt-2 text-[2.4rem]">{project.title}</h2>
-        <p className="mt-3 leading-relaxed text-ink/80">{project.description}</p>
-        <div className="mt-5 flex flex-wrap gap-1.5">
-          {project.tech.map((tech) => (
-            <TechChip key={tech} name={tech} className="text-ink" />
-          ))}
-        </div>
-        <div className="mt-auto flex items-end justify-between gap-4 pt-7">
-          {project.link ? (
-            <a
-              href={project.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="type-label group inline-flex items-center gap-2.5 bg-ink px-4 py-3 text-paper-100 transition-colors hover:bg-signal-700"
-            >
-              {work.visit}
-              <Arrow direction="up-right" className="transition-transform duration-300 group-hover:translate-x-0.5" />
-            </a>
-          ) : (
-            <Stamp className="text-ink-muted">Private build</Stamp>
-          )}
-          <Barcode value={trackingCode(project)} className="h-9 w-28 shrink-0 text-ink" />
-        </div>
-      </div>
-    </article>
+    </section>
+  )
+}
+
+/** Each project's slug is its id, so /projects/#beastforge links straight to it */
+function Item({ project, className, children }: { project: Project; className?: string; children: ReactNode }) {
+  return (
+    <li id={project.slug} className={cn('scroll-mt-20', className)}>
+      {children}
+    </li>
   )
 }
 
 export default function Archive() {
-  useReveal()
-  const [filter, setFilter] = useState(ALL)
-  const visible = filter === ALL ? projects : projects.filter((project) => projectType(project) === filter)
+  const [open, setOpen] = useState<Project | null>(null)
 
   return (
     <>
       <Nav home={false} />
       <main id="main">
-        <section id="top" className="container-page pt-10 pb-12 md:pt-14 md:pb-16">
+        <section id="top" aria-labelledby="archive-title" className="container-page pt-12 pb-16 md:pt-16 md:pb-24">
           <a
             href="/#work"
-            className="type-label group inline-flex items-center gap-2.5 text-graphite-300 transition-colors hover:text-paper-100"
+            className="font-medium text-graphite-300 underline decoration-paper-100/25 underline-offset-4 transition-colors hover:text-paper-100"
           >
-            <Arrow direction="left" className="transition-transform duration-300 group-hover:-translate-x-0.5" />
             {archive.back}
           </a>
 
-          <SectionHeader
-            index={archive.sectionIndex}
-            title={archive.sectionTitle}
-            meta={`${projects.length} projects · ${Math.min(...years)}–${Math.max(...years)}`}
-            className="mt-10 text-graphite-300"
-          />
+          <h1 id="archive-title" className="type-display mt-10 text-[clamp(3.5rem,10.5vw,10.5rem)]">
+            {archive.title}
+          </h1>
+          <p className="mt-6 max-w-[60ch] text-lg leading-relaxed text-graphite-300 md:text-xl">
+            {fill(archive.intro, { count: projects.length })}
+          </p>
 
-          <h1 className="type-display mt-10 text-[clamp(3.5rem,10.5vw,10.5rem)]">{archive.title}</h1>
-
-          <div className="mt-8 grid gap-6 md:grid-cols-12 md:gap-10">
-            <p className="type-serif text-[clamp(1.6rem,2.6vw,2.4rem)] leading-tight text-signal md:col-span-5">
-              {archive.accent}
-            </p>
-            <p className="leading-relaxed text-graphite-300 md:col-span-7 md:text-lg">{archive.intro}</p>
-          </div>
-
-          <div role="group" aria-label="Filter projects by type" className="mt-10 flex flex-wrap gap-2">
-            {[ALL, ...projectTypes].map((type) => {
-              const count = type === ALL ? projects.length : projects.filter((p) => projectType(p) === type).length
-              const selected = filter === type
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setFilter(type)}
-                  className={cn(
-                    'type-label border px-4 py-2.5 transition-colors',
-                    selected
-                      ? 'border-paper-100 bg-paper-100 text-ink'
-                      : 'border-paper-100/20 text-graphite-300 hover:border-paper-100/50 hover:text-paper-100'
-                  )}
-                >
-                  {type} <span className="opacity-60">({count})</span>
-                </button>
-              )
-            })}
-          </div>
+          <nav aria-label={archive.groupsLabel} className="mt-10">
+            <ul className="flex flex-wrap gap-2">
+              {GROUPS.map(({ id, count }) => (
+                <li key={id}>
+                  <a
+                    href={`#${id}`}
+                    className="block border border-paper-100/20 px-4 py-2.5 font-medium transition-colors hover:border-paper-100/60"
+                  >
+                    {archive.groups[id].title} <span className="text-graphite-400 tabular-nums">{count}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </section>
 
-        <section aria-label={archive.title} className="container-page pb-24 md:pb-32">
-          <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {visible.map((project, i) => (
-              <li key={project.slug} id={project.slug} data-reveal style={revealDelay((i % 3) * 80)} className="scroll-mt-20">
-                <ArchiveCard project={project} />
-              </li>
+        <Group id="current">
+          <ul className="mt-12 grid gap-6 md:mt-16 md:gap-8">
+            {current.map((project, i) => (
+              <Item key={project.slug} project={project}>
+                <FeatureCard project={project} eager={i === 0} />
+              </Item>
             ))}
           </ul>
-        </section>
+        </Group>
+
+        <Group id="client">
+          <ul className="mt-12 grid gap-6 md:mt-16 md:grid-cols-2 md:gap-8">
+            {shown.map((project) => (
+              <Item key={project.slug} project={project}>
+                <ClientCard project={project} onOpen={setOpen} />
+              </Item>
+            ))}
+          </ul>
+
+          <div className="mt-20 grid gap-4 md:mt-28 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-end md:gap-8">
+            <h3 className="type-display text-[clamp(2.25rem,4.6vw,4.25rem)]">
+              {fill(archive.sealed.title, { count: sealed.length })}
+            </h3>
+            <p className="max-w-[52ch] leading-relaxed text-graphite-300">
+              {archive.sealed.body}{' '}
+              <a
+                href={`mailto:${content.contact.email}`}
+                className="font-medium text-paper-100 underline decoration-paper-100/40 underline-offset-4 transition-colors hover:decoration-signal"
+              >
+                {archive.sealed.cta}
+              </a>
+              .
+            </p>
+          </div>
+          <ul className="mt-8 grid gap-1.5 md:mt-10 md:grid-cols-2 xl:grid-cols-12">
+            {sealed.map((project, i) => (
+              <Item key={project.slug} project={project} className={cn('md:max-xl:last:odd:col-span-2', SPAN[spans[i]])}>
+                <SealedBox project={project} board={BOARDS[i % BOARDS.length]} />
+              </Item>
+            ))}
+          </ul>
+        </Group>
+
+        <Group id="games">
+          {/* Two large, then three to a row */}
+          <ul className="mt-12 grid gap-x-6 gap-y-12 md:mt-16 md:grid-cols-6 md:gap-x-8 md:gap-y-16">
+            {games.map((project, i) => (
+              <Item key={project.slug} project={project} className={i < 2 ? 'md:col-span-3' : 'md:col-span-2'}>
+                <GameCard
+                  project={project}
+                  onOpen={setOpen}
+                  sizes={
+                    i < 2
+                      ? '(min-width: 90rem) 42rem, (min-width: 48rem) 47vw, calc(100vw - 2.5rem)'
+                      : '(min-width: 90rem) 28rem, (min-width: 48rem) 31vw, calc(100vw - 2.5rem)'
+                  }
+                />
+              </Item>
+            ))}
+          </ul>
+        </Group>
+
+        <Group id="side">
+          <ul className="mt-12 grid gap-x-12 md:mt-16 lg:grid-cols-2">
+            {side.map((project) => (
+              <Item key={project.slug} project={project} className="border-t border-paper-100/10 py-7">
+                <SideCard project={project} onOpen={setOpen} />
+              </Item>
+            ))}
+          </ul>
+        </Group>
       </main>
       <Footer />
+      <CaseFile project={open} onClose={() => setOpen(null)} />
     </>
   )
 }
