@@ -5,7 +5,7 @@ import { cn } from '../utils'
 
 const { nav, hero, contact } = content
 
-// Section ids, plus the hero so nothing is highlighted while it's on screen
+// Section ids in page order, plus the hero so nothing is highlighted while it's on screen
 const TRACKED = ['top', ...nav.items.map((item) => item.href.slice(1))]
 
 function useActiveSection(enabled: boolean) {
@@ -14,10 +14,17 @@ function useActiveSection(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     const sections = TRACKED.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el)
-    // A thin band across the middle of the viewport decides which section is "current"
+    // A thin band across the middle of the viewport decides which section is "current".
+    // The scroll scenes slide one section over another, so of two the later one is in front.
+    const inBand = new Set<string>()
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id)
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) inBand.add(target.id)
+          else inBand.delete(target.id)
+        }
+        const current = TRACKED.findLast((id) => inBand.has(id))
+        if (current) setActive(current)
       },
       { rootMargin: '-45% 0px -50% 0px' }
     )

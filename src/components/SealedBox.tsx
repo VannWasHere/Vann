@@ -43,7 +43,9 @@ export default function SealedBox({ project, board }: { project: Project; board:
         <p className="mt-3.5 mb-5 font-mono text-[0.8125rem] leading-normal text-ink-muted">{project.tech.join(', ')}</p>
         <div className="mt-auto flex items-center justify-between gap-4">
           <Barcode value={project.tracking} className="h-9 w-28" />
-          <Stamp className="text-[0.75rem] text-signal-700">{statusText[project.status].stamp}</Stamp>
+          <span className="belt__stamp">
+            <Stamp className="text-[0.75rem] text-signal-700">{statusText[project.status].stamp}</Stamp>
+          </span>
         </div>
       </div>
     </article>

@@ -53,12 +53,10 @@ export class Stage {
   readonly camera: PerspectiveCamera
   readonly canvas: HTMLCanvasElement
 
-  width = 1
-  height = 1
+  width = 0
+  height = 0
   /** Debug hook — set by src/three/debug.ts */
   onFrame: ((stats: FrameStats) => void) | null = null
-  /** Fires when the canvas scrolls in or out of view. */
-  onVisibility: ((visible: boolean) => void) | null = null
 
   private controller: Controller | null = null
   private frame = 0
@@ -80,14 +78,26 @@ export class Stage {
   constructor(host: HTMLElement, caps: Capabilities, options: StageOptions) {
     this.caps = caps
 
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+    // Every new size reallocates the drawing buffer and stalls the page, so the canvas gets its size
+    // before WebGL starts. The layout size, that is: a scroll scene may be scaling the host right now
+    this.canvas = document.createElement('canvas')
+    this.canvas.width = Math.floor(host.clientWidth * this.pixelRatio())
+    this.canvas.height = Math.floor(host.clientHeight * this.pixelRatio())
+    this.renderer = new WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    })
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.toneMapping = NeutralToneMapping
     this.renderer.setClearColor(0x000000, 0)
     // Reading shader logs stalls the GPU pipeline; only worth it while developing
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV
+    // Turning on an extension waits for everything the GPU has queued. Textures need
+    // this one, so ask now, while the queue is still empty
+    this.renderer.capabilities.getMaxAnisotropy()
 
-    this.canvas = this.renderer.domElement
     this.whenLost = new Promise((resolve) => {
       this.canvas.addEventListener('webglcontextlost', (event) => {
         event.preventDefault()
@@ -114,7 +124,6 @@ export class Stage {
         // Entries can queue up during a fast scroll; only the newest one is current
         const entry = entries[entries.length - 1]
         this.visible = entry.isIntersecting
-        this.onVisibility?.(this.visible)
         if (this.visible) this.invalidate()
       },
       { rootMargin: '64px' }
@@ -123,8 +132,7 @@ export class Stage {
 
     document.addEventListener('visibilitychange', this.onPageVisibility)
 
-    const rect = host.getBoundingClientRect()
-    this.resize(rect.width, rect.height)
+    this.resize(host.clientWidth, host.clientHeight)
   }
 
   get isVisible() {
@@ -211,14 +219,17 @@ export class Stage {
   }
 
   private resize(width: number, height: number) {
-    this.width = Math.max(1, Math.round(width))
-    this.height = Math.max(1, Math.round(height))
-    this.renderer.setPixelRatio(this.pixelRatio())
-    this.renderer.setSize(this.width, this.height, false)
+    const [nextWidth, nextHeight] = [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))]
+    const pixelRatio = this.pixelRatio()
+    // The ResizeObserver also reports sizes that haven't changed, the first one always
+    if (nextWidth === this.width && nextHeight === this.height && pixelRatio === this.renderer.getPixelRatio()) return
+    this.width = nextWidth
+    this.height = nextHeight
+    this.renderer.setDrawingBufferSize(this.width, this.height, pixelRatio)
     this.camera.aspect = this.width / this.height
     this.camera.updateProjectionMatrix()
     this.controller?.resize?.(this.width, this.height)
-    // setSize() clears the drawing buffer; redraw right away so a resize (or the
+    // A new size clears the drawing buffer; redraw right away so a resize (or the
     // scrollbar toggling) never shows a blank frame
     if (this.started && !this.disposed && !this.lost) this.renderer.render(this.scene, this.camera)
     this.invalidate()

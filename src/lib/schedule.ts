@@ -14,6 +14,19 @@ export function whenIdle(callback: () => void, timeout = 1500) {
   return () => clearTimeout(id)
 }
 
+/** Lets the browser draw a frame between expensive steps, so building something never stops the page. */
+export function nextFrame() {
+  return new Promise<void>((resolve) => {
+    // A hidden tab draws no frames
+    const giveUp = setTimeout(resolve, 100)
+    requestAnimationFrame(() => {
+      clearTimeout(giveUp)
+      // After the frame is drawn, not before
+      setTimeout(resolve)
+    })
+  })
+}
+
 const INTERACTIONS = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'] as const
 
 /**
@@ -87,4 +100,59 @@ export function whenNear(element: Element, callback: () => void, margin = '100% 
     observer.disconnect()
     cancelIdle?.()
   }
+}
+
+/** How long queued work waits for the scrolling to pause, in ms */
+const PATIENCE = 2000
+
+/**
+ * Waits until the page is (almost) at rest. Starting WebGL holds up the graphics
+ * process for a few frames whatever we do, so it shouldn't happen mid-scroll.
+ * With constant scrolling it gives up at `deadline`.
+ */
+function whenStill(deadline: number) {
+  return new Promise<void>((resolve) => {
+    let y = window.scrollY
+    const check = () => {
+      const moved = Math.abs(window.scrollY - y)
+      y = window.scrollY
+      if (moved < 10 || performance.now() > deadline) resolve()
+      else setTimeout(check, 100)
+    }
+    setTimeout(check, 100)
+  })
+}
+
+function onScreen(element: Element) {
+  const { top, bottom } = element.getBoundingClientRect()
+  if (bottom <= 0 || top >= window.innerHeight) return false
+  // The opening hides the hero by its opacity. Safari before 17.4 can't tell
+  return !('checkVisibility' in element) || element.checkVisibility({ opacityProperty: true })
+}
+
+const jobs: { element: Element; run: () => Promise<void> }[] = []
+let working = false
+
+async function work() {
+  if (working) return
+  working = true
+  const deadline = performance.now() + PATIENCE
+  while (jobs.length) {
+    await whenStill(deadline)
+    await new Promise<void>((resolve) => void whenIdle(resolve))
+    const next = jobs.findIndex((job) => onScreen(job.element))
+    await jobs.splice(Math.max(0, next), 1)[0].run()
+  }
+  working = false
+}
+
+/**
+ * Queues heavy work for an element, so two jobs never compete for the same
+ * frames. Each starts in a quiet moment; what's on screen goes first.
+ */
+export function inTurn<T>(element: Element, job: () => Promise<T>) {
+  return new Promise<T>((resolve, reject) => {
+    jobs.push({ element, run: () => job().then(resolve, reject) })
+    void work()
+  })
 }

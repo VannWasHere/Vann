@@ -198,6 +198,3 @@ export function uploadAndRelease(renderer: WebGLRenderer, texture: CanvasTexture
   canvas.width = 1
   canvas.height = 1
 }
-
-/** Lets the browser breathe between expensive steps so no task runs long. */
-export const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0))

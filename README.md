@@ -10,8 +10,9 @@ Built performance-first:
 - **Static HTML for every page.** A build-time prerender step (React
   `renderToString`) writes the markup, so content paints before any JavaScript
   runs; the client then hydrates. The 404 page ships no JS at all.
-- **No animation libraries.** Reveals are one IntersectionObserver plus CSS
-  transitions; marquees and the experience route line are pure CSS.
+- **Scroll scenes in about 10 kB.** [Lenis](https://github.com/darkroomengineering/lenis)
+  smooths the wheel and a few small files draw the scenes. They load after the page
+  works, and the browser does the pinning. See [Scroll scenes](#scroll-scenes).
 - **3D loads last and idles at zero.** three.js is a separate lazy chunk that is
   only fetched after the visitor first interacts. Each scene renders on demand:
   when nothing moves, or the canvas is off-screen, no frames are drawn.
@@ -31,6 +32,7 @@ Built performance-first:
 | `npm run sprite` | Rebuilds the icon sprite from `src/data/icons.json` |
 | `npm run icons` | Regenerates the favicons from `src/data/monogram.json` |
 | `npm run og` | Redraws the image that shared links show (`public/og.png`) |
+| `npm run light` | Rebakes the light the 3D scenes reflect (`src/data/studio-light.json`), if a three.js upgrade changes it |
 | `npm run lint` | ESLint |
 
 ## Editing content
@@ -61,6 +63,29 @@ exist, or a picture has no `alt`. Client work without a picture is shown as a
 sealed box, so leave the picture out when a client's screens aren't public. A side
 project without one gets a small box with its initials.
 
+## Scroll scenes
+
+The page follows one red box. The full stop in the headline swells into a red lid,
+the lid opens onto the project box, scrolling turns the box, a red parcel travels
+down the experience line, and Contact ends on the dot of its question mark. On the
+projects page, current work stacks like sheets, the sealed boxes come in a row at a
+time, and the games run past sideways.
+
+- `src/lib/scenes.ts` sets how long each scene holds the screen. `src/scenes.css`
+  turns that into tall tracks with `position: sticky` stages, so the page has its
+  full height before any script runs.
+- `src/scroll/engine.ts` runs Lenis and draws every scene for the exact scroll
+  position. Nothing runs while the page is still. Phones keep their native scroll,
+  as Lenis recommends, and the scenes ease after the finger.
+- `src/scroll/scenes/` has one file per scene. `measure()` reads the layout,
+  `render()` only writes styles, and `dispose()` takes them off again.
+- Reduced motion, no JavaScript and very short screens get plain sections. Put
+  layout that belongs to a scene behind the `cine` variant.
+- Hide things with `opacity`, not `visibility`: the Tab key and screen readers must
+  be able to go back to them.
+- Don't put CSS gradients on something that a scene moves or scales. Chrome on
+  Windows stops for up to a fifth of a second the first time it draws one.
+
 ## 3D notes
 
 - `src/three/Stage.ts` — renderer, render-on-demand loop, adaptive resolution.
@@ -69,9 +94,14 @@ project without one gets a small box with its initials.
   get the static poster instead, which works the same way (← → buttons, case files).
 - `src/three/scenes/monogram.ts`, `src/three/scenes/projectCube.ts` — the scenes.
   Box face textures are drawn on a canvas at runtime (`src/three/textures/`).
+- The scenes are built one at a time, in a pause in the scrolling, and the one on
+  screen goes first (`inTurn` in `src/lib/schedule.ts`).
+- The light they reflect is baked into `src/data/studio-light.json`. Working it out
+  in the browser froze the page for almost a second.
 
 URL flags for testing: `?debug3d` (fps / draw-call overlay; a scene at rest
-should read 0 fps), `?no3d` (force the fallback), `?force3d`, `?motion=reduce`.
+should read 0 fps), `?no3d` (force the fallback), `?force3d`, `?motion=reduce`
+(plain sections, no scroll scenes).
 
 ## Deploys and CI
 

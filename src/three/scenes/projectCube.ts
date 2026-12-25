@@ -20,7 +20,6 @@ import {
   loadBitmap,
   loadCanvasFonts,
   uploadAndRelease,
-  yieldToMain,
 } from '../textures/canvas'
 import { drawArchiveFace, drawPaperGrain, drawProjectFace, drawRoughness, type CubeFace } from '../textures/faces'
 import {
@@ -34,6 +33,8 @@ import {
   TAPE,
   VISIT,
 } from '../../lib/box'
+import { reel } from '../../lib/reel'
+import { nextFrame } from '../../lib/schedule'
 import type { Capabilities } from '../capabilities'
 import type { SceneContext, SceneHandle } from '../types'
 
@@ -44,25 +45,16 @@ export type CubeOptions = {
   faces: CubeFace[]
   /** Face shown first — whatever the poster was on when the scene mounted */
   initial: number
-  /** Turn to the next face every few seconds until the visitor takes over */
-  autoplay: boolean
-  /** The face pointing at the viewer changed; `byUser` is false for autoplay. */
-  onActiveChange: (index: number, byUser: boolean) => void
+  /** The visitor turned the box to another face. */
+  onActiveChange: (index: number) => void
   /** The front face was clicked. */
   onOpen: (index: number) => void
-  /** Autoplay stopped because the visitor dragged, clicked or stepped the box */
-  onAutoplayStop: () => void
 }
 
+/** For pages that don't scroll the box (src/lib/reel.ts) */
 export type CubeHandle = SceneHandle & {
   goTo: (index: number) => void
   step: (direction: 1 | -1) => void
-  /** False under reduced motion, where the box never turns on its own */
-  readonly canAutoplay: boolean
-  isAutoplaying: () => boolean
-  setAutoplay: (enabled: boolean) => void
-  /** Hold autoplay while focus is inside the section, without turning it off */
-  setPaused: (paused: boolean) => void
 }
 
 // Shared with the CSS stand-in (src/components/BoxPoster.tsx) through src/lib/box.ts
@@ -76,13 +68,30 @@ const PRESENTED_INVERSE = PRESENTED.clone().invert()
 const EDGE = 2
 const DRAG_SPEED = Math.PI * 1.15 // radians per stage-size of drag
 const CLICK_SLOP = 6 // px
-const AUTOPLAY_MS = 5200
+/** How far scrolling leans the box towards the next face before it turns over */
+const LEAN = 0.16
 
 /** Orientation that shows a face upright, square to the camera, then presented. */
 function faceQuaternion(materialIndex: number) {
   const [right, up, normal] = AXES[materialIndex]
   const toFace = new Matrix4().makeBasis(right, up, normal).transpose()
   return new Quaternion().setFromRotationMatrix(toFace).premultiply(PRESENTED)
+}
+
+const FACE_POSES = VISIT.map(faceQuaternion)
+const TOP_POSE = FACE_POSES[VISIT.indexOf(2)]
+
+/**
+ * The pose for a place on the reel. The box never rests half turned: it sits on
+ * the nearest stop and leans towards the next one, and halfway there it goes over.
+ */
+function reelPose(position: number, target: Quaternion) {
+  // The lid comes off: from the taped top round to the first project
+  if (position < 0) return target.slerpQuaternions(TOP_POSE, FACE_POSES[0], MathUtils.smoothstep(position, -0.7, 0))
+  const stop = Math.round(position)
+  const beyond = position - stop
+  const neighbour = FACE_POSES[MathUtils.clamp(stop + Math.sign(beyond), 0, FACE_POSES.length - 1)]
+  return target.slerpQuaternions(FACE_POSES[stop], neighbour, 4 * beyond * beyond * LEAN)
 }
 
 const damp = (current: number, target: number, lambda: number, dt: number) =>
@@ -126,7 +135,7 @@ async function buildMaterials(stage: Stage, faces: CubeFace[], size: number, ani
       material.roughness = 1
     }
     materials[materialIndex] = material
-    await yieldToMain()
+    await nextFrame()
   }
   return materials
 }
@@ -148,8 +157,9 @@ export async function mount(host: HTMLElement, context: SceneContext, options: C
 async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Promise<CubeHandle> {
   const { faces } = options
   const { scene, camera } = stage
+  await nextFrame()
 
-  scene.environment = createEnvironment(stage.renderer)
+  scene.environment = createEnvironment()
   scene.environmentIntensity = 0.78
 
   const key = new DirectionalLight('#ffffff', 2.1)
@@ -166,8 +176,14 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
 
   // ── Motion state ─────────────────────────────────────────────────────────
   let active = MathUtils.clamp(options.initial, 0, faces.length - 1)
-  let target = faceQuaternion(VISIT[active])
-  cube.quaternion.copy(target)
+  const target = new Quaternion()
+  /** Where the box should come to rest: wherever the page has scrolled to, or the picked face */
+  const aim = () => {
+    if (reel.position === null) return target.copy(FACE_POSES[active])
+    active = reel.stop() ?? active
+    return reelPose(reel.position, target)
+  }
+  cube.quaternion.copy(aim())
 
   let mode: 'idle' | 'drag' | 'inertia' | 'snap' = 'idle'
   let snapRate = 6
@@ -185,41 +201,40 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
   let awakeUntil = 0
   let now = 0
 
-  const canAutoplay = !caps.reducedMotion
-  let autoplay = canAutoplay && options.autoplay
-  let paused = false
-  let ready = false
-  let autoTimer = 0
-  let hovering = false
-
   const wake = (seconds = 2.5) => {
     awakeUntil = Math.max(awakeUntil, now + seconds)
     stage.invalidate()
   }
 
-  /** The visitor took over: autoplay is off for good, and the page is told. */
-  const stopAutoplay = () => {
-    window.clearTimeout(autoTimer)
-    if (!autoplay) return
-    autoplay = false
-    options.onAutoplayStop()
-  }
-
-  const scheduleAutoplay = () => {
-    window.clearTimeout(autoTimer)
-    if (!ready || !autoplay || paused || hovering || !stage.isVisible || mode !== 'idle') return
-    autoTimer = window.setTimeout(() => goTo((active + 1) % faces.length, false), AUTOPLAY_MS)
-  }
-
-  function goTo(index: number, byUser = true) {
-    if (byUser) stopAutoplay()
-    active = ((index % faces.length) + faces.length) % faces.length
-    target = faceQuaternion(VISIT[active])
+  /** Turn to a face, and bring the page along where scrolling drives the box. */
+  let settling = false
+  function turnTo(index: number, rate: number) {
+    active = index
+    settling = true
+    reel.settle(index)
+    settling = false
+    aim()
     omega.set(0, 0, 0)
     mode = 'snap'
-    snapRate = byUser ? 5.4 : 3.6
-    options.onActiveChange(active, byUser)
+    snapRate = rate
+    options.onActiveChange(active)
     wake()
+  }
+
+  const goTo = (index: number) => turnTo((index + faces.length) % faces.length, 5.4)
+
+  /** The page scrolled. While the visitor holds or throws the box, it's theirs. */
+  function follow() {
+    if (settling || mode === 'drag' || mode === 'inertia') return
+    aim()
+    if (reel.jumped) {
+      cube.quaternion.copy(target)
+      mode = 'idle'
+    } else {
+      mode = 'snap'
+      snapRate = 7
+    }
+    wake(1.5)
   }
 
   /** After a free spin, settle on whichever face ended up nearest the viewer. */
@@ -234,11 +249,7 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
         best = index
       }
     })
-    active = best
-    target = faceQuaternion(VISIT[active])
-    mode = 'snap'
-    snapRate = 6.5
-    options.onActiveChange(active, true)
+    turnTo(best, 6.5)
   }
 
   const controller: Controller = {
@@ -266,7 +277,6 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
         if (cube.quaternion.angleTo(target) < 0.0015) {
           cube.quaternion.copy(target)
           mode = 'idle'
-          scheduleAutoplay()
         }
       }
 
@@ -350,7 +360,6 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
       moved = true
       mode = 'drag'
       omega.set(0, 0, 0)
-      stopAutoplay()
       canvas.style.cursor = 'grabbing'
     }
 
@@ -394,7 +403,6 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
     if (index < 0) return
     // Opening needs the face squarely presented; mid-turn clicks just finish the turn
     if (index === active && cube.quaternion.angleTo(target) < 0.05) {
-      stopAutoplay()
       press = 0.965
       options.onOpen(index)
     } else goTo(index)
@@ -411,16 +419,9 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
     wake()
   }
 
-  const onEnter = () => {
-    hovering = true
-    window.clearTimeout(autoTimer)
-  }
-
   const onLeave = () => {
-    hovering = false
     parallax.targetX = 0
     parallax.targetY = 0
-    scheduleAutoplay()
     wake(1)
   }
 
@@ -429,40 +430,22 @@ async function build(stage: Stage, caps: Capabilities, options: CubeOptions): Pr
   canvas.addEventListener('pointerup', onUp)
   canvas.addEventListener('pointercancel', onCancel)
   canvas.addEventListener('lostpointercapture', onCancel)
-  canvas.addEventListener('pointerenter', onEnter)
   canvas.addEventListener('pointerleave', onLeave)
   // Horizontal swipes spin the box; vertical swipes and pinch-zoom stay with the page
   canvas.style.touchAction = 'pan-y pinch-zoom'
 
-  stage.onVisibility = (visible) => {
-    if (visible) scheduleAutoplay()
-    else window.clearTimeout(autoTimer)
-  }
-
   if (caps.debug) void import('../debug').then(({ attachDebug }) => attachDebug(stage, 'cube'))
 
   await stage.start(controller)
-  ready = true
+  cube.quaternion.copy(aim())
+  const stopFollowing = reel.subscribe(follow)
   wake(1.5)
-  scheduleAutoplay()
 
   return {
-    goTo: (index) => goTo(index),
+    goTo,
     step: (direction) => goTo(active + direction),
-    canAutoplay,
-    isAutoplaying: () => autoplay,
-    setAutoplay(enabled) {
-      autoplay = canAutoplay && enabled
-      if (autoplay) scheduleAutoplay()
-      else window.clearTimeout(autoTimer)
-    },
-    setPaused(next) {
-      paused = next
-      if (paused) window.clearTimeout(autoTimer)
-      else scheduleAutoplay()
-    },
     dispose() {
-      window.clearTimeout(autoTimer)
+      stopFollowing()
       stage.dispose()
     },
   }

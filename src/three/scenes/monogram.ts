@@ -16,6 +16,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import monogram from '../../data/monogram.json'
 import { Stage, type Controller } from '../Stage'
 import { createEnvironment } from '../environment'
+import { nextFrame } from '../../lib/schedule'
 import type { Capabilities } from '../capabilities'
 import type { SceneContext, SceneHandle } from '../types'
 
@@ -112,9 +113,10 @@ export async function mount(host: HTMLElement, context: SceneContext, options: M
 }
 
 async function build(stage: Stage, host: HTMLElement, caps: Capabilities, options: MonogramOptions): Promise<SceneHandle> {
-  const { scene, renderer } = stage
+  const { scene } = stage
+  await nextFrame()
 
-  scene.environment = createEnvironment(renderer)
+  scene.environment = createEnvironment()
   scene.environmentIntensity = 0.9
 
   const key = new DirectionalLight('#ffffff', 1.9)
@@ -140,7 +142,9 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
     envMapIntensity: 0.6,
   })
 
+  await nextFrame()
   const letter = new Mesh(letterGeometry(monogram.v.points), ceramic)
+  await nextFrame()
 
   // The tape band wraps the parcel front to back, standing just proud of the board
   const parcel = new Group()
@@ -156,6 +160,7 @@ async function build(stage: Stage, host: HTMLElement, caps: Capabilities, option
   model.add(letter, parcel)
   pivot.add(model)
   scene.add(pivot)
+  await nextFrame()
 
   // ── Motion state ─────────────────────────────────────────────────────────
   const restQuat = new Quaternion().setFromEuler(REST)

@@ -8,11 +8,12 @@
  * Run: npm run og    (set CHROME_PATH to pick the browser)
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import sharp from 'sharp'
+import { findBrowser } from './find-browser.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(resolve(ROOT, path))
@@ -24,21 +25,7 @@ const OUT = resolve(ROOT, 'public', `.${IMAGE_PATH}`)
 // The file the site preloads: Instrument Sans with its width and weight axes
 const FONT = read('node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2')
 
-const BROWSERS = [
-  process.env.CHROME_PATH,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-]
-const browser = BROWSERS.find((path) => path && existsSync(path))
-if (!browser) throw new Error('[og] no Chromium browser found. Set CHROME_PATH to Chrome, Edge or Brave.')
+const browser = findBrowser()
 
 const escapeHtml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 

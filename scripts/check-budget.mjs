@@ -22,6 +22,7 @@ const BUDGET = {
   html: 30 * KB,
   threeShared: 175 * KB, // three.js + shared 3D helpers, loaded lazily
   scene: 15 * KB, // each 3D scene module
+  scroll: 14 * KB, // Lenis plus one page's scroll scenes, loaded after hydration
   displayFont: 75 * KB, // the preloaded woff2 (raw)
   image: 120 * KB, // largest AVIF per screenshot (raw)
   sprite: 30 * KB,
@@ -65,6 +66,16 @@ for (const [key] of pages) {
   check(`${key} — critical JS`, shipsJs ? js.reduce((sum, file) => sum + gz(file), 0) : 0, shipsJs ? BUDGET.criticalJs : BUDGET.staticPageJs)
   check(`${key} — CSS`, [...css].reduce((sum, file) => sum + gz(file), 0), BUDGET.css)
   check(`${key} — HTML`, gzipSync(html, { level: 9 }).length, BUDGET.html)
+}
+
+// ── Lazy scroll scenes ─────────────────────────────────────────────────────
+for (const [page] of pages) {
+  const critical = closure(page)
+  const starts = new Set([...critical].flatMap((k) => manifest[k].dynamicImports ?? []).filter((k) => k.startsWith('src/scroll/')))
+  for (const key of starts) {
+    const files = [...closure(key)].filter((k) => !critical.has(k)).map((k) => manifest[k].file)
+    check(`${page} — scroll scenes (lazy)`, files.reduce((sum, file) => sum + gz(file), 0), BUDGET.scroll)
+  }
 }
 
 // ── Lazy 3D ────────────────────────────────────────────────────────────────

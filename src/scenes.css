@@ -1,0 +1,562 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCROLL SCENES — the layout that src/scroll/ animates. Scenes are held with
+   position: sticky inside a tall track, so the browser does the pinning and the
+   page has its full height before any script runs. The script only ever writes
+   transform, opacity and visibility.
+
+   Everything here sits behind the `cine` variant. Without scripts, under
+   reduced motion and on very short screens the page is plain sections.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Same query as CINE in src/lib/scenes.ts. data-motion="reduce" switches the
+   scenes off by hand: ?motion=reduce, or a script that failed to load. */
+@custom-variant cine {
+  @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 30rem) {
+    &:where(:root:not([data-motion='reduce']) *) {
+      @slot;
+    }
+  }
+}
+
+/* Room for two columns on a held stage. Upright tablets stack, like phones. */
+@custom-variant wide (@media (width >= 48rem) and (aspect-ratio >= 1));
+
+:root {
+  --nav: 3.5rem;
+  /* The screen below the nav. On phones it's the tall version, with the toolbars
+     tucked away; anything to read or tap stays inside the short one. */
+  --stage: calc(100lvh - var(--nav));
+  --stage-safe: calc(100svh - var(--nav));
+}
+
+/* Lenis (src/scroll/engine.ts) */
+html.lenis {
+  scroll-behavior: auto;
+}
+
+html.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* What waits past the sides of the screen must not make the page wider */
+html.lenis main {
+  overflow-x: clip;
+}
+
+/* A long jump to another section goes through black instead of whizzing past */
+.scene-cut {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--color-graphite-950);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── Home: the opening ────────────────────────────────────────────────────
+   The hero holds while the headline's full stop grows into a red lid. The lid
+   is cut along its seam and folds open onto the project box, which has been
+   waiting underneath (see .work). */
+
+.opening {
+  position: relative;
+
+  @variant cine {
+    z-index: 2;
+    /* It still lies over the box after the lid has opened */
+    pointer-events: none;
+
+    &::after {
+      content: '';
+      display: block;
+      height: var(--pin);
+    }
+  }
+}
+
+.opening__stage {
+  position: relative;
+  overflow: clip;
+
+  @variant cine {
+    position: sticky;
+    /* Taller than the screen, as on phones: scroll to its end first, then hold.
+       The scroll code fills in --hero-h. */
+    top: min(var(--nav), calc(100lvh - var(--hero-h, 0px)));
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    min-height: var(--stage);
+    background: var(--color-graphite-950);
+  }
+}
+
+.opening__content {
+  @variant cine {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+
+/* A square, so it can start out as the full stop */
+.lid {
+  display: none;
+
+  @variant cine {
+    --size: max(100vw, var(--stage));
+    --beyond: calc((var(--size) - var(--stage)) / 2);
+    position: absolute;
+    bottom: calc(-1 * var(--beyond));
+    left: calc(50% - var(--size) / 2);
+    display: block;
+    width: var(--size);
+    height: var(--size);
+    background: var(--color-signal);
+    perspective: calc(var(--stage) * 1.15);
+    visibility: hidden;
+    pointer-events: none;
+    will-change: transform;
+  }
+}
+
+/* Hinged on the top and bottom edges of the stage */
+.lid__flap {
+  position: absolute;
+  inset-inline: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--color-signal);
+  color: var(--color-ink);
+  will-change: transform;
+}
+
+.lid__flap--top {
+  top: 0;
+  transform-origin: 50% var(--beyond);
+}
+
+.lid__flap--bottom {
+  bottom: 0;
+  transform-origin: 50% calc(100% - var(--beyond));
+}
+
+/* Both flaps carry the whole print and show their half of it */
+.lid__print {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  display: grid;
+  height: 200%;
+  place-items: center;
+}
+
+.lid__flap--bottom .lid__print {
+  top: -100%;
+}
+
+.lid__shade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+.lid__cut {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% - 2px);
+  height: 4px;
+  background: var(--color-graphite-950);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* ── Home: the project box ────────────────────────────────────────────────
+   One held stage; scrolling turns the box from project to project. It starts
+   under the hero, a lid's worth of scrolling before the hero lets go. */
+
+.work {
+  position: relative;
+
+  @variant cine {
+    z-index: 1;
+    margin-top: calc(-1 * (var(--stage) + var(--open)));
+    /* Links to #work land with the lid open */
+    scroll-margin-top: calc(var(--nav) - var(--open));
+  }
+}
+
+.work__track {
+  @variant cine {
+    /* The last screen is for the packing list, which slides over the held stage */
+    height: calc(var(--open) + var(--reel) + 2 * var(--stage));
+  }
+}
+
+.work__stage {
+  position: relative;
+
+  @variant cine {
+    position: sticky;
+    top: var(--nav);
+    height: var(--stage);
+    overflow: clip;
+    background: var(--color-graphite-950);
+  }
+}
+
+.work__inner {
+  @variant cine {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: var(--stage-safe);
+    padding-bottom: 1.75rem;
+
+    @variant wide {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: 2rem;
+      padding-bottom: 0;
+    }
+  }
+}
+
+/* The page's shade over a stage that something else slides across */
+.scene-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-graphite-950);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.packing {
+  position: relative;
+
+  @variant cine {
+    z-index: 1;
+    /* At least a screen, so it always covers the stage it slides over */
+    min-height: var(--stage);
+    margin-top: calc(-1 * var(--stage));
+  }
+}
+
+/* The captions share one spot; the ones before and after wait above and below */
+.reel-captions {
+  display: grid;
+}
+
+.reel-caption {
+  grid-area: 1 / 1;
+  transition: visibility 0s 0.35s;
+}
+
+.reel-caption__title {
+  overflow: clip;
+  /* Room for the comma and the tail of a Q */
+  padding-bottom: 0.08em;
+}
+
+.reel-caption__title > span {
+  display: block;
+  transition: translate 0.7s var(--ease-out-expo);
+}
+
+.reel-caption__rest {
+  transition:
+    opacity 0.45s var(--ease-out-expo),
+    translate 0.7s var(--ease-out-expo);
+}
+
+.reel-caption[data-state='active'] {
+  transition-delay: 0s;
+}
+
+.reel-caption[data-state='active'] > * > span,
+.reel-caption[data-state='active'] > .reel-caption__rest {
+  transition-delay: 0.08s;
+}
+
+.reel-caption:not([data-state='active']) {
+  visibility: hidden;
+}
+
+.reel-caption:not([data-state='active']) > .reel-caption__rest {
+  opacity: 0;
+  transition-duration: 0.2s, 0.7s;
+}
+
+.reel-caption[data-state='past'] .reel-caption__title > span {
+  translate: 0 -105%;
+}
+
+.reel-caption[data-state='next'] .reel-caption__title > span {
+  translate: 0 105%;
+}
+
+.reel-caption[data-state='past'] > .reel-caption__rest {
+  translate: 0 -1rem;
+}
+
+.reel-caption[data-state='next'] > .reel-caption__rest {
+  translate: 0 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-caption,
+  .reel-caption * {
+    transition: none;
+  }
+}
+
+/* How far scrolling has turned the box */
+.reel-line {
+  display: none;
+
+  @variant cine {
+    display: block;
+    flex: 1;
+    height: 2px;
+    margin-left: 1rem;
+    background: rgb(239 236 228 / 0.16);
+  }
+
+  & > span {
+    display: block;
+    height: 100%;
+    background: var(--color-signal);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+}
+
+/* ── Home: the route ──────────────────────────────────────────────────────
+   A red parcel travels down the timeline as it scrolls by, and lights up each
+   stop it reaches. */
+
+.route__done,
+.route__parcel {
+  display: none;
+  position: absolute;
+  background: var(--color-signal);
+
+  @variant cine {
+    display: block;
+  }
+}
+
+/* From the first marker's middle to the last one's (measured by the scroll code) */
+.route__done {
+  top: calc(0.45rem + 5px);
+  left: 4px;
+  width: 3px;
+  height: var(--route, 0px);
+  transform: scaleY(0);
+  transform-origin: 0 0;
+}
+
+.route__parcel {
+  z-index: 1;
+  top: calc(0.45rem + 5px - 11px);
+  left: -6px;
+  width: 23px;
+  height: 23px;
+
+  /* The tape, as on the logo's parcel */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 9px;
+    background: var(--color-paper-100);
+  }
+}
+
+.route__stop {
+  @variant cine {
+    & > :not(.route__marker) {
+      transition: opacity 0.6s var(--ease-out-expo);
+    }
+
+    & > .route__marker {
+      transition: background-color 0.3s, border-color 0.3s;
+    }
+
+    &:not([data-lit]) > :not(.route__marker) {
+      opacity: 0.28;
+    }
+
+    &:not([data-lit]) > .route__marker {
+      border-color: rgb(239 236 228 / 0.4);
+      background-color: var(--color-graphite-950);
+    }
+
+    &[data-lit] > .route__marker {
+      border-color: var(--color-signal);
+      background-color: var(--color-signal);
+    }
+  }
+}
+
+/* ── Home: the arrival ────────────────────────────────────────────────────
+   The bookend to the opening: a red screen pulls back into the dot of the
+   question mark. */
+
+.arrival {
+  position: relative;
+  border-top: 1px solid rgb(239 236 228 / 0.1);
+
+  @variant cine {
+    border: 0;
+    /* Links to #contact land with the headline in place */
+    scroll-margin-top: calc(var(--nav) - var(--pin));
+  }
+}
+
+.arrival__track {
+  padding-top: 6rem;
+
+  @media (width >= 48rem) {
+    padding-top: 8rem;
+  }
+
+  @variant cine {
+    padding-top: 0;
+    height: calc(var(--stage) + var(--pin));
+  }
+}
+
+.arrival__stage {
+  @variant cine {
+    position: sticky;
+    top: var(--nav);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: var(--stage);
+    padding-bottom: calc(100lvh - 100svh + 2rem);
+    overflow: clip;
+    background: var(--color-graphite-950);
+  }
+}
+
+.arrival__red {
+  display: none;
+
+  @variant cine {
+    --size: max(100vw, var(--stage));
+    position: absolute;
+    top: calc((var(--stage) - var(--size)) / 2);
+    left: calc(50% - var(--size) / 2);
+    display: block;
+    width: var(--size);
+    height: var(--size);
+    background: var(--color-signal);
+    will-change: transform;
+  }
+}
+
+/* ── Projects: the deck ───────────────────────────────────────────────────
+   Current work, stacked like sheets: each card holds while the next slides over
+   it. A card taller than the screen scrolls to its end first (--card, from the
+   scroll code). */
+
+.deck__card {
+  @variant cine {
+    position: sticky;
+    top: min(calc(var(--nav) + 1.25rem), calc(100lvh - var(--card, 0px) - 1.25rem));
+  }
+}
+
+.deck__card > * {
+  transform-origin: 50% 0;
+}
+
+/* ── Projects: the belt ───────────────────────────────────────────────────
+   Sealed boxes come in a row at a time, from alternate sides, and get stamped
+   once they're parked. Only while the scroll code runs (html.lenis). */
+
+.belt__stamp {
+  display: inline-block;
+}
+
+html.lenis .belt > li {
+  &[data-moving] {
+    will-change: transform;
+  }
+
+  & .belt__stamp {
+    transition:
+      opacity 0.12s 0.1s,
+      scale 0.32s 0.1s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+
+  &:not([data-parked]) .belt__stamp {
+    opacity: 0;
+    scale: 2.1;
+    transition: none;
+  }
+}
+
+/* ── Projects: the strip ──────────────────────────────────────────────────
+   Games: the section holds and the cards run past sideways, one pixel across
+   for each pixel scrolled. */
+
+.strip {
+  @variant cine {
+    --gap: 1.25rem;
+    --game: 78vw;
+    /* All cards side by side, less the width of the container they start in */
+    --inner: calc(min(100vw, 90rem) - 2 * clamp(1.25rem, 4vw, 2.5rem));
+    --travel: calc(var(--cards) * var(--game) + (var(--cards) - 1) * var(--gap) - var(--inner));
+    height: calc(var(--stage) + max(0px, var(--travel)) + 12svh);
+
+    @media (width >= 48rem) {
+      --gap: 2.5rem;
+      /* As wide as the screen's height allows once the title and the text have their room */
+      --game: clamp(15rem, min(78vw, calc((var(--stage-safe) - 22rem) * 16 / 9)), 62rem);
+    }
+  }
+}
+
+.strip__stage {
+  @variant cine {
+    position: sticky;
+    top: var(--nav);
+    display: flex;
+    flex-direction: column;
+    /* Too tall for a small phone: run over at the bottom, never under the nav */
+    justify-content: center;
+    justify-content: safe center;
+    height: var(--stage);
+    padding-bottom: calc(100lvh - 100svh);
+    overflow: clip;
+
+    /* Small phones: tighter text, so the longest one fits too */
+    @media (width < 48rem) and (height < 41rem) {
+      & p {
+        margin-top: 0.5rem;
+        font-size: 0.9375rem;
+        line-height: 1.45;
+      }
+    }
+  }
+}
+
+.strip__row {
+  @variant cine {
+    display: flex;
+    gap: var(--gap);
+    /* Room to run off the right edge of the screen */
+    width: 100%;
+    will-change: transform;
+  }
+}
+
+.strip__card {
+  @variant cine {
+    flex: none;
+    width: var(--game);
+  }
+}

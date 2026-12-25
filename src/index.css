@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./scenes.css";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    FONTS — self-hosted, latin + latin-ext only. Instrument Sans carries the
@@ -114,9 +115,9 @@
     outline-offset: 3px;
   }
 
-  /* Leaves room for the sticky nav when jumping to a section */
+  /* Leaves room for the sticky nav, border included, when jumping to a section */
   section[id] {
-    scroll-margin-top: 3.5rem;
+    scroll-margin-top: calc(var(--nav) + 1px);
   }
 
   /* Modal case file: keep the page from scrolling underneath */
@@ -188,8 +189,17 @@
   display: flex;
   flex-direction: column;
   background-color: var(--board, var(--color-kraft));
-  /* Lit from above, like the box on the home page */
-  background-image: linear-gradient(rgb(255 255 255 / 0.2), transparent 4rem, transparent 75%, rgb(0 0 0 / 0.1));
+  /* Lit from above, like the box on the home page: white fading out over the top,
+     black fading in at the bottom. Two tiny pictures, not a gradient, because some
+     GPUs stop for a fifth of a second the first time a gradient moves into view. */
+  background-image:
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAgCAMAAADkO+IoAAAAYFBMVEX///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8GYpHzAAAAIHRSTlMEHB8XDyEpBxkCLxIGMQEsEScUIiQdKjIKGiUMDi0JFgnv/UcAAAAJcEhZcwAAA+gAAAPoAbV7UmsAAAAxSURBVAjXBcGDAcAAAACgZtv+/8uVTaP06KxSg9NskggtAodc5DOq9GK3y+6VqVFof0CYAfGZzUbdAAAAAElFTkSuQmCC"),
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAQCAMAAADgQeWFAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMKEgYOFgkMBAERBxcZFA8CRoypoAAAAAlwSFlzAAAD6AAAA+gBtXtSawAAACBJREFUCNcFwQUBACAAACDs1v9vBd3TRFNBlVxDcGTL/gdaAHmUYhWwAAAAAElFTkSuQmCC");
+  background-position: top, bottom;
+  background-size:
+    100% 4rem,
+    100% 25%;
+  background-repeat: no-repeat;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.4),
     inset 0 -3px 0 rgb(0 0 0 / 0.16);
@@ -202,14 +212,16 @@
   width: var(--tape, 4.25rem);
   aspect-ratio: 1.55;
   translate: -50% 0;
-  background: linear-gradient(90deg, #c42b2b 0 2.5%, var(--color-signal) 2.5% 97.5%, #c42b2b 97.5%);
+  /* Deeper edges where the tape folds over the box. Borders, not a gradient, for the same reason */
+  border-inline: 1.7px solid #c42b2b;
+  background: var(--color-signal);
   /* Torn on the dispenser's teeth */
   clip-path: polygon(0 0, 100% 0, 100% 92%, 88.9% 100%, 77.8% 92%, 66.7% 100%, 55.6% 92%, 44.4% 100%, 33.3% 92%, 22.2% 100%, 11.1% 92%, 0 100%);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MOTION — only in answer to the visitor (open, turn, copy), transform and
-   opacity only, everything off under reduced motion
+   MOTION — in answer to the visitor (open, turn, copy), transform and opacity
+   only, everything off under reduced motion. The scroll scenes are in scenes.css.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* Native dialog with an entry transition (no JS animation) */
@@ -276,10 +288,13 @@ dialog.case-file[open]::backdrop {
   }
 }
 
-/* 3D stages: the canvas fades in over the poster once its first frame is ready */
+/* 3D stages: the canvas fades in over the poster once its first frame is ready.
+   The poster stays visible until the fade is over, then costs nothing. */
 .stage-canvas,
 .stage-poster {
-  transition: opacity 0.7s var(--ease-out-expo);
+  transition:
+    opacity 0.7s var(--ease-out-expo),
+    visibility 0.7s;
 }
 
 .stage-canvas canvas {
@@ -318,7 +333,8 @@ dialog.case-file[open]::backdrop {
 }
 
 /* Hidden behind the live canvas: nothing to animate */
-.box-poster__cube[data-still] {
+.box-poster__cube[data-still],
+.box-poster__cube[data-still] .box-poster__shade {
   transition: none;
 }
 
@@ -341,7 +357,8 @@ dialog.case-file[open]::backdrop {
   top: 0;
   overflow: hidden;
   /* Deeper edges where the tape folds over the box, as on the texture */
-  background: linear-gradient(90deg, #c42b2b 0 2.5%, var(--color-signal) 2.5% 97.5%, #c42b2b 97.5%);
+  border-inline: 0.4cqw solid #c42b2b;
+  background: var(--color-signal);
 }
 
 /* The branded print running down the tape (drawTape in faces.ts) */

@@ -9,6 +9,8 @@ type ProjectImageProps = {
   /** For the <picture> around the image, e.g. its place in a grid */
   frameClassName?: string
   eager?: boolean
+  /** Scroll scenes pull the picture back inside its frame as it comes up (src/scroll/scenes/pull.ts) */
+  pull?: boolean
   /**
    * On a face of the CSS box: the placeholder is sized in the face's container
    * units and stretched like drawFallbackShot, so it matches the 3D texture
@@ -21,7 +23,7 @@ type ProjectImageProps = {
  * blurred placeholder. Falls back to a typographic panel when a project has no
  * screenshot yet — see `npm run images`.
  */
-export default function ProjectImage({ project, sizes, className, frameClassName, eager = false, onBox = false }: ProjectImageProps) {
+export default function ProjectImage({ project, sizes, className, frameClassName, eager = false, pull = false, onBox = false }: ProjectImageProps) {
   const { image } = project
 
   if (!image) {
@@ -82,7 +84,7 @@ export default function ProjectImage({ project, sizes, className, frameClassName
   }
 
   return (
-    <picture className={frameClassName}>
+    <picture className={cn(frameClassName, pull && 'block overflow-hidden')} data-pull={pull || undefined}>
       <source type="image/avif" srcSet={srcSet(image.avif)} sizes={sizes} />
       <source type="image/webp" srcSet={srcSet(image.webp)} sizes={sizes} />
       <img

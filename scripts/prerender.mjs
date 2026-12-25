@@ -3,7 +3,8 @@
  *   1. renders every page with the SSR bundle (dist-ssr/entry-server.js)
  *   2. injects the markup into the built HTML templates in dist/
  *   3. preloads the display font that the hero headline (the LCP) uses
- *   4. strips JS from pages that are fully static (the 404)
+ *   4. strips JS from pages that are fully static (the 404); on the others, a
+ *      script that fails to load turns the scroll scenes' layout off
  *   5. writes robots.txt and sitemap.xml for the indexed pages
  *
  * Run: npm run build (this is its last step)
@@ -50,6 +51,8 @@ for (const page of PAGES) {
       .replace(/<script type="module"[^>]*><\/script>\s*/g, '')
       .replace(/<link rel="modulepreload"[^>]*>\s*/g, '')
       .replace(/<!-- Only pulls in the stylesheet[^>]*-->\s*/g, '')
+  } else {
+    html = html.replace('<script type="module"', `<script type="module" onerror="document.documentElement.dataset.motion='reduce'"`)
   }
 
   await writeFile(path, html)

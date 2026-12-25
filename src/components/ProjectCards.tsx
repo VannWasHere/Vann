@@ -37,8 +37,9 @@ export function FeatureCard({ project, eager }: { project: Project; eager?: bool
         project={project}
         eager={eager}
         sizes="(min-width: 90rem) 48rem, (min-width: 64rem) 54vw, calc(100vw - 4.5rem)"
-        className="aspect-[16/10] w-full border border-ink/20 object-cover"
-        frameClassName="lg:col-span-7"
+        className="aspect-[16/10] w-full object-cover"
+        frameClassName="border border-ink/20 lg:col-span-7 lg:self-start"
+        pull
       />
       <div className="flex flex-col lg:col-span-5 lg:row-span-2 lg:pt-1 lg:pr-4">
         <h3 className="type-display text-[clamp(2.6rem,4.6vw,4.5rem)]">{project.title}</h3>
@@ -72,6 +73,7 @@ export function ClientCard({ project, onOpen }: OpenableProps) {
         project={project}
         sizes="(min-width: 90rem) 42rem, (min-width: 48rem) 47vw, calc(100vw - 2.5rem)"
         className="aspect-[16/10] w-full object-cover"
+        pull
       />
       <div className="flex flex-1 flex-col px-5 pt-6 pb-6 md:px-7 md:pb-7">
         <OpenTitle project={project} onOpen={onOpen} className="text-[2.4rem] group-hover:text-signal-700 md:text-[2.9rem]" />
@@ -92,7 +94,12 @@ export function ClientCard({ project, onOpen }: OpenableProps) {
 export function GameCard({ project, onOpen, sizes }: OpenableProps & { sizes: string }) {
   return (
     <article className="group relative">
-      <ProjectImage project={project} sizes={sizes} className={cn('aspect-video', onDark)} />
+      <ProjectImage
+        project={project}
+        sizes={sizes}
+        className="aspect-video w-full object-cover"
+        frameClassName="block overflow-hidden outline outline-1 -outline-offset-1 outline-paper-100/15"
+      />
       <OpenTitle project={project} onOpen={onOpen} className="mt-5 text-[2.4rem] group-hover:text-signal" />
       <p className="mt-3 max-w-[56ch] leading-relaxed text-graphite-300">{fullText(project)}</p>
     </article>

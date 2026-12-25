@@ -1,5 +1,6 @@
 import { total } from 'virtual:projects/home'
 import content from '../data/content.json'
+import Inked from '../components/Inked'
 import { fill } from '../utils'
 
 const { about } = content
@@ -8,13 +9,15 @@ export default function About() {
   return (
     <section id="about" aria-labelledby="about-title" className="surface-paper relative py-24 md:py-32">
       <div className="container-page">
-        <h2 id="about-title" className="type-statement max-w-[18ch] text-[clamp(2.6rem,6.2vw,6rem)]">
-          {about.headline}
+        <h2 id="about-title" className="type-statement max-w-[18ch] text-[clamp(2.6rem,6.2vw,6rem)]" data-ink>
+          <Inked>{about.headline}</Inked>
         </h2>
 
         <div className="mt-14 grid gap-12 md:mt-20 md:grid-cols-12 md:gap-16">
           <div className="space-y-6 md:col-span-7">
-            <p className="max-w-[60ch] text-xl leading-relaxed md:text-[1.375rem] md:leading-relaxed">{about.lead}</p>
+            <p className="max-w-[60ch] text-xl leading-relaxed md:text-[1.375rem] md:leading-relaxed" data-ink>
+              <Inked>{about.lead}</Inked>
+            </p>
             <p className="max-w-[62ch] text-lg leading-relaxed text-ink-muted">{about.body}</p>
           </div>
 

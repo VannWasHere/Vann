@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { detectCapabilities } from '../three/capabilities'
-import type { SceneHandle, SceneModule } from '../three/types'
-import { onFirstInteraction, whenEngagedAndNear } from '../lib/schedule'
+import type { SceneContext, SceneHandle, SceneModule } from '../three/types'
+import { inTurn, onFirstInteraction, whenEngagedAndNear } from '../lib/schedule'
 
 type ThreeStageProps<TOptions, THandle extends SceneHandle> = {
   /** Dynamic import of the scene module — keeps three.js out of the page bundle */
@@ -50,24 +50,25 @@ export default function ThreeStage<TOptions, THandle extends SceneHandle>({
     let cancelled = false
 
     const start = async () => {
+      // The download starts right away; the building waits its turn
+      load().catch(() => undefined)
       try {
-        const scene = await load()
-        if (cancelled) return
-        const mounted = await scene.mount(
-          host,
-          {
-            caps,
-            onContextLost: () => {
-              setLive(false)
-              notify(null)
-              // Tear the scene down (timers, observers, listeners) so nothing
-              // keeps running headless behind the poster
-              handle?.dispose()
-              handle = null
-            },
+        const context: SceneContext = {
+          caps,
+          onContextLost: () => {
+            setLive(false)
+            notify(null)
+            // Tear the scene down (timers, observers, listeners) so nothing
+            // keeps running headless behind the poster
+            handle?.dispose()
+            handle = null
           },
-          readOptions()
-        )
+        }
+        const mounted = await inTurn(host.parentElement ?? host, async () => {
+          const scene = await load()
+          return cancelled ? null : scene.mount(host, context, readOptions())
+        })
+        if (!mounted) return
         if (cancelled) {
           mounted.dispose()
           return
@@ -95,7 +96,7 @@ export default function ThreeStage<TOptions, THandle extends SceneHandle>({
     <div className={className} data-stage={live ? 'live' : 'poster'}>
       <div
         className="stage-poster absolute inset-0"
-        style={{ opacity: live ? 0 : 1, pointerEvents: live ? 'none' : undefined }}
+        style={live ? { opacity: 0, visibility: 'hidden', pointerEvents: 'none' } : { opacity: 1 }}
         aria-hidden={live || undefined}
       >
         {poster}

@@ -20,21 +20,25 @@ export default function Experience() {
           {section.title}
         </h2>
 
-        {/* A real sequence, newest first: the line and markers are the timeline */}
-        <ol className="relative mt-14 md:mt-20">
+        {/* A real sequence, newest first: the line and markers are the timeline. In the
+            scroll scenes a parcel travels down it and lights up each stop. */}
+        <ol className="route relative mt-14 md:mt-20" data-route>
           <span aria-hidden className="absolute top-2 bottom-2 left-[5px] w-px bg-paper-100/15" />
+          <span aria-hidden className="route__done" data-route-done />
+          <span aria-hidden className="route__parcel" data-route-parcel />
           {experience.map((stop) => {
             const current = isCurrent(stop.year)
             return (
               <li
                 key={`${stop.role}-${stop.year}`}
-                className="relative grid gap-3 pb-14 pl-10 last:pb-0 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10 md:pl-14"
+                data-stop
+                className="route__stop relative grid gap-3 pb-14 pl-10 last:pb-0 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10 md:pl-14"
               >
                 <span
                   aria-hidden
                   className={cn(
-                    'absolute top-[0.45rem] left-0 size-[11px]',
-                    current ? 'bg-signal' : 'border border-paper-100/40 bg-graphite-950'
+                    'route__marker absolute top-[0.45rem] left-0 size-[11px] border',
+                    current ? 'border-signal bg-signal' : 'border-paper-100/40 bg-graphite-950'
                   )}
                 />
                 <p className="text-graphite-300 tabular-nums">

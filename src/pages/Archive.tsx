@@ -1,15 +1,18 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { projects } from 'virtual:projects'
 import content from '../data/content.json'
 import CaseFile from '../components/CaseFile'
 import Footer from '../components/Footer'
 import Nav from '../components/Nav'
 import { ClientCard, FeatureCard, GameCard, SideCard } from '../components/ProjectCards'
+import ScrollScenes from '../components/ScrollScenes'
 import SealedBox from '../components/SealedBox'
 import type { GroupId, Project } from '../lib/projects'
 import { cn, fill } from '../utils'
 
 const { archive } = content
+
+const loadScenes = () => import('../scroll/projects')
 
 const inGroup = (id: GroupId) => projects.filter((project) => project.group === id)
 
@@ -58,15 +61,23 @@ const spans = wall(sealed.length)
 
 /* ── Page ─────────────────────────────────────────────────────────────────── */
 
-function Group({ id, children }: { id: GroupId; children: ReactNode }) {
+function GroupTitle({ id, className, introClassName }: { id: GroupId; className: string; introClassName?: string }) {
   const { title, intro } = archive.groups[id]
+  return (
+    <>
+      <h2 id={`${id}-title`} className={cn('type-display', className)}>
+        {title}
+      </h2>
+      <p className={cn('mt-5 text-lg leading-relaxed text-graphite-300 md:text-xl', introClassName ?? 'max-w-[50ch]')}>{intro}</p>
+    </>
+  )
+}
+
+function Group({ id, children }: { id: GroupId; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="border-t border-paper-100/10 py-20 md:py-28">
       <div className="container-page">
-        <h2 id={`${id}-title`} className="type-display text-[clamp(2.9rem,7.2vw,7rem)]">
-          {title}
-        </h2>
-        <p className="mt-5 max-w-[50ch] text-lg leading-relaxed text-graphite-300 md:text-xl">{intro}</p>
+        <GroupTitle id={id} className="text-[clamp(2.9rem,7.2vw,7rem)]" />
         {children}
       </div>
     </section>
@@ -121,9 +132,10 @@ export default function Archive() {
         </section>
 
         <Group id="current">
-          <ul className="mt-12 grid gap-6 md:mt-16 md:gap-8">
+          {/* In the scroll scenes each card holds while the next one slides over it */}
+          <ul className="mt-12 flex flex-col gap-6 md:mt-16 md:gap-8" data-deck>
             {current.map((project, i) => (
-              <Item key={project.slug} project={project}>
+              <Item key={project.slug} project={project} className="deck__card">
                 <FeatureCard project={project} eager={i === 0} />
               </Item>
             ))}
@@ -154,7 +166,7 @@ export default function Archive() {
               .
             </p>
           </div>
-          <ul className="mt-8 grid gap-1.5 md:mt-10 md:grid-cols-2 xl:grid-cols-12">
+          <ul className="belt mt-8 grid gap-1.5 md:mt-10 md:grid-cols-2 xl:grid-cols-12" data-belt>
             {sealed.map((project, i) => (
               <Item key={project.slug} project={project} className={cn('md:max-xl:last:odd:col-span-2', SPAN[spans[i]])}>
                 <SealedBox project={project} board={BOARDS[i % BOARDS.length]} />
@@ -163,24 +175,39 @@ export default function Archive() {
           </ul>
         </Group>
 
-        <Group id="games">
-          {/* Two large, then three to a row */}
-          <ul className="mt-12 grid gap-x-6 gap-y-12 md:mt-16 md:grid-cols-6 md:gap-x-8 md:gap-y-16">
-            {games.map((project, i) => (
-              <Item key={project.slug} project={project} className={i < 2 ? 'md:col-span-3' : 'md:col-span-2'}>
-                <GameCard
-                  project={project}
-                  onOpen={setOpen}
-                  sizes={
-                    i < 2
-                      ? '(min-width: 90rem) 42rem, (min-width: 48rem) 47vw, calc(100vw - 2.5rem)'
-                      : '(min-width: 90rem) 28rem, (min-width: 48rem) 31vw, calc(100vw - 2.5rem)'
-                  }
-                />
-              </Item>
-            ))}
-          </ul>
-        </Group>
+        {/* Two large, then three to a row. The scroll scenes hold the section and run
+            the games past sideways instead. */}
+        <section
+          id="games"
+          aria-labelledby="games-title"
+          className="strip border-t border-paper-100/10"
+          style={{ '--cards': games.length } as CSSProperties}
+          data-strip
+        >
+          <div className="strip__stage py-20 md:py-28 cine:py-0" data-strip-stage>
+            <div className="container-page">
+              <GroupTitle
+                id="games"
+                className="text-[clamp(2.9rem,7.2vw,7rem)] cine:text-[clamp(2.9rem,min(7.2vw,11svh),7rem)]"
+                introClassName="max-w-[80ch]"
+              />
+            </div>
+            <ul
+              className="strip__row container-page mt-12 grid gap-x-6 gap-y-12 md:mt-16 md:grid-cols-6 md:gap-x-8 md:gap-y-16 cine:mt-[clamp(1.5rem,4.5svh,3.5rem)]"
+              data-strip-row
+            >
+              {games.map((project, i) => (
+                <Item key={project.slug} project={project} className={cn('strip__card', i < 2 ? 'md:col-span-3' : 'md:col-span-2')}>
+                  <GameCard
+                    project={project}
+                    onOpen={setOpen}
+                    sizes="(min-width: 90rem) 56rem, (min-width: 48rem) 60vw, 84vw"
+                  />
+                </Item>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         <Group id="side">
           <ul className="mt-12 grid gap-x-12 md:mt-16 lg:grid-cols-2">
@@ -194,6 +221,7 @@ export default function Archive() {
       </main>
       <Footer />
       <CaseFile project={open} onClose={() => setOpen(null)} />
+      <ScrollScenes load={loadScenes} />
     </>
   )
 }
